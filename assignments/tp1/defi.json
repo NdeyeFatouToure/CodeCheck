@@ -1,0 +1,21 @@
+{
+  "id": "tp1",
+  "class_code": "L3GL-ISI",
+  "teacher_name": "Prof. Diop (Démo)",
+  "title": "TP1 — Statistiques de notes (Python)",
+  "language": "python",
+  "challenge_target_file": "stats.py",
+  "challenge_prompt": "Modifiez la fonction moyenne(notes) pour qu'elle ignore les valeurs None présentes dans la liste et lève une ValueError si aucune note valide ne reste.",
+  "probes": [
+    {
+      "function": "moyenne",
+      "normal_args": [[10, 14, 16]],
+      "edge_args": [[]]
+    },
+    {
+      "function": "filtrer_valides",
+      "normal_args": [[-2, 10, 25, 15]],
+      "edge_args": [[]]
+    }
+  ]
+}
