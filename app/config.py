@@ -1,0 +1,20 @@
+import os
+from pathlib import Path
+from dotenv import load_dotenv
+
+load_dotenv()
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+ASSIGNMENTS_DIR = BASE_DIR / "assignments"
+DEMO_REPOS_DIR = BASE_DIR / "demo_repos"
+
+# MySQL par defaut (ex: Laragon local -> creer la base: CREATE DATABASE codecheck;)
+DATABASE_URL = os.getenv(
+    "DATABASE_URL",
+    "mysql+pymysql://root:@127.0.0.1:3306/codecheck",
+)
+TEACHER_PIN = os.getenv("TEACHER_PIN", "2026")
+LANGUAGE_ADAPTER = os.getenv("LANGUAGE_ADAPTER", "mock")
+LLM_PROVIDER = os.getenv("LLM_PROVIDER", "fallback")
+SANDBOX_TIMEOUT_SECONDS = int(os.getenv("SANDBOX_TIMEOUT_SECONDS", "15"))
+FRONTEND_ORIGIN = os.getenv("FRONTEND_ORIGIN", "http://localhost:5173")
