@@ -7,30 +7,11 @@ from app.llm.base import LLMClient
 from app.scoring.engine import compute_scores
 
 
+# Cree ou met a jour le rapport final d'une soumission dans la base
 def build_or_refresh_report(db: Session, submission: Submission, llm: LLMClient) -> Report:
-    details = []
-    correct_count = 0
-    for q in submission.questions:
-        given = q.answer.given_answer if q.answer else ""
-        is_ok = bool(q.answer.is_correct) if q.answer else False
-        if is_ok:
-            correct_count += 1
-        details.append(
-            {
-                "question_id": q.id,
-                "target": {
-                    "file": q.target_file,
-                    "function": q.target_function,
-                    "lineno": q.target_lineno,
-                },
-                "correct": is_ok,
-                "expected": q.correct_answer,
-                "given": given,
-                "evidence": q.execution_evidence,
-                "computed_by": q.computed_by,
-            }
-        )
+    correct_count = sum(1 for q in submission.questions if q.answer and q.answer.is_correct)
 
+    # Appel au module scoring (placeholder pour l'instant, vraie formule sur feat/scoring)
     calc = compute_scores(
         tests_passed=submission.tests_passed,
         tests_total=submission.tests_total,

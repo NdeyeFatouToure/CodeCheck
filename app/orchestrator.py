@@ -1,7 +1,6 @@
 import json
 import logging
 from pathlib import Path
-from sqlalchemy.orm import Session
 
 from app.analysis.ast_analyzer import analyze_python_source
 from app.db.database import SessionLocal
@@ -14,6 +13,7 @@ from app.questions.generator import generate_qlc_questions
 
 logger = logging.getLogger("codecheck.orchestrator")
 
+# Transitions autorisees pour l'etat d'une soumission (evite les etats incoherents)
 ALLOWED_TRANSITIONS: dict[str, set[str]] = {
     "queued": {"testing", "failed"},
     "testing": {"analyzing", "failed"},
@@ -24,12 +24,12 @@ ALLOWED_TRANSITIONS: dict[str, set[str]] = {
 
 
 def get_language_adapter() -> LanguageAdapter:
-    # Sur main : MockPythonAdapter. Sur feat/sandbox : branchement de PythonDockerAdapter.
+    # TODO (feat/sandbox) : basculer sur le vrai adapteur Docker quand LANGUAGE_ADAPTER=docker
     return MockPythonAdapter()
 
 
 def get_llm_client() -> LLMClient:
-    # Sur main : FallbackLLMClient. Sur feat/llm : branchement de GeminiLLMClient.
+    # TODO (feat/llm) : basculer sur Gemini quand LLM_PROVIDER=gemini
     return FallbackLLMClient()
 
 
@@ -42,12 +42,13 @@ def transition_status(submission: Submission, new_status: str, error_msg: str | 
         submission.error_message = error_msg
 
 
+# Pipeline execute en arriere-plan (BackgroundTasks) juste apres POST /api/submissions
 def process_submission_pipeline(submission_id: str, session_factory=SessionLocal) -> None:
-    """Pipeline asynchrone (BackgroundTasks) : queued -> testing -> analyzing -> ready/failed."""
     adapter = get_language_adapter()
     llm = get_llm_client()
 
-    with session_factory() as db:  # Nouvelle session DB dediee a la tache de fond
+    # On ouvre une nouvelle session DB dediee a la tache de fond
+    with session_factory() as db:
         sub: Submission | None = db.get(Submission, submission_id)
         if not sub:
             return
@@ -58,7 +59,7 @@ def process_submission_pipeline(submission_id: str, session_factory=SessionLocal
             return
 
         try:
-            # 1. Execution des tests publics
+            # Etape 1 : lancer les tests publics du TP
             transition_status(sub, "testing")
             db.commit()
 
@@ -72,22 +73,16 @@ def process_submission_pipeline(submission_id: str, session_factory=SessionLocal
                 db.commit()
                 return
 
-            # 2. Sauvegarde snapshot + Analyse AST + Generation des 3 QLC
+            # Etape 2 : sauvegarder le code cible et preparer les 3 questions
             transition_status(sub, "analyzing")
             db.commit()
 
             snapshot = adapter.fetch_source_snapshot(sub.repo_url, assignment.challenge_target_file)
             sub.source_code_snapshot = snapshot
 
-            try:
-                functions = analyze_python_source(snapshot, assignment.challenge_target_file)
-            except SyntaxError as exc:
-                transition_status(sub, "failed", f"Erreur de syntaxe Python : {exc.msg} (ligne {exc.lineno})")
-                db.commit()
-                return
-
+            functions = analyze_python_source(snapshot, assignment.challenge_target_file)
             if not functions:
-                transition_status(sub, "failed", "Aucune fonction Python analysable trouvée dans le dépôt.")
+                transition_status(sub, "failed", "Aucune fonction analysable trouvée dans le dépôt.")
                 db.commit()
                 return
 
@@ -103,12 +98,13 @@ def process_submission_pipeline(submission_id: str, session_factory=SessionLocal
             for q_data in generated:
                 db.add(Question(submission_id=sub.id, **q_data))
 
+            # Tout est pret : l'etudiant peut repondre aux questions et faire le defi
             transition_status(sub, "ready")
             db.commit()
             logger.info("Submission %s ready (%d questions)", sub.id, len(generated))
 
         except Exception as exc:
-            logger.exception("Pipeline error for submission %s", submission_id)
+            logger.exception("Erreur pipeline pour la soumission %s", submission_id)
             if sub.status not in {"ready", "failed"}:
                 transition_status(sub, "failed", f"Erreur interne contrôlée : {exc}")
                 db.commit()

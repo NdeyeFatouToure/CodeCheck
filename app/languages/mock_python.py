@@ -3,11 +3,9 @@ from pathlib import Path
 from app.config import DEMO_REPOS_DIR
 
 
+# Version simulee pour tester toute l'API sans avoir encore lance Docker
+# On remplacera ca par le vrai runner Docker dans la branche feat/sandbox
 class MockPythonAdapter:
-    """Adapter de developpement sur main : permet de tester toute l'API sans Docker.
-    Sera remplace par PythonDockerAdapter sur la branche feat/sandbox.
-    """
-
     def _pick_demo_file(self, repo_url: str, target_file: str) -> Path:
         lower = repo_url.lower()
         if "casse" in lower:
@@ -23,6 +21,7 @@ class MockPythonAdapter:
         return "def moyenne(notes):\n    return sum(notes) / len(notes)\n"
 
     def run_tests(self, repo_url: str, tests_dir: Path) -> dict:
+        # Si le lien contient "casse", on simule un timeout pour tester la gestion d'erreur
         if "casse" in repo_url.lower():
             return {
                 "status": "timeout",
@@ -34,6 +33,7 @@ class MockPythonAdapter:
         return {"status": "ok", "passed": 4, "failed": 0, "total": 4, "error": None}
 
     def call_function(self, repo_url: str, target_file: str, func_name: str, args: list) -> dict:
+        # Simule l'appel de la fonction dans la sandbox pour recuperer la vraie sortie
         if func_name == "moyenne" and args == [[]]:
             return {
                 "ok": False,
@@ -56,8 +56,7 @@ class MockPythonAdapter:
         }
 
     def run_challenge_tests(self, modified_code: str, target_file: str, hidden_tests_dir: Path) -> dict:
-        # Simulation simple sur main : verifie la presence de ValueError et du filtrage de None.
-        # Sur feat/sandbox, les vrais tests caches pytest tournent dans Docker.
+        # Verification rapide en mode mock (les vrais tests caches tourneront dans Docker)
         has_none_filter = "is not None" in modified_code or "!= None" in modified_code
         has_value_error = "ValueError" in modified_code
         if has_none_filter and has_value_error:

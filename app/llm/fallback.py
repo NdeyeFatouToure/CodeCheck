@@ -1,9 +1,10 @@
+# Client de secours sans cle API : permet de faire tourner le backend meme hors-ligne
+# On branchera la vraie API Gemini sur la branche feat/llm
 class FallbackLLMClient:
-    """Client deterministe (0 cle API, 0 reseau) : sert de base sur main et de secours en demo."""
-
     def format_question(
         self, code_snippet: str, raw_prompt: str, computed_answer: str
     ) -> dict:
+        # On construit 4 choix uniques en gardant toujours la bonne reponse calculee
         candidates = [computed_answer, "None", "0", "ValueError", "TypeError", "[]"]
         choices: list[str] = []
         for item in candidates:
@@ -19,15 +20,8 @@ class FallbackLLMClient:
 
     def generate_explanation(self, report_facts: dict) -> str:
         scores = report_facts["scores"]
-        flags = report_facts.get("flags", [])
-        if "tests_ok_but_low_understanding" in flags:
-            return (
-                f"Les tests automatiques sont réussis ({scores['tests']}/40), mais les résultats "
-                f"aux questions de compréhension ({scores['questions']}/30) et au défi ({scores['challenge']}/30) "
-                "montrent un écart important. Une vérification orale rapide est recommandée avant validation."
-            )
         return (
-            f"Score global de {scores['total']}/100 "
-            f"(tests : {scores['tests']}/40, questions : {scores['questions']}/30, défi : {scores['challenge']}/30). "
-            "Résultats cohérents entre l'exécution du code et la compréhension démontrée."
+            f"Rapport généré (tests : {scores['tests']}, "
+            f"questions : {scores['questions']}, défi : {scores['challenge']}). "
+            "L'explication détaillée sera enrichie sur la branche feat/llm."
         )

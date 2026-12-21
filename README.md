@@ -1,10 +1,10 @@
 # CodeCheck — Backend API (FastAPI + MySQL)
 
-Moteur backend du projet **CodeCheck** (Hackathon ISI — Génie Logiciel).
+Socle backend du projet **CodeCheck** (Hackathon ISI — Génie Logiciel).
 
 ## Prérequis (MySQL — ex. Laragon)
 1. Démarrer **MySQL** dans Laragon.
-2. Créer la base vide une seule fois :
+2. Créer la base une seule fois :
    ```sql
    CREATE DATABASE IF NOT EXISTS codecheck CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
    ```
@@ -21,14 +21,15 @@ uvicorn app.main:app --reload
 
 Ouvrir Swagger UI : `http://localhost:8000/docs`
 
-## Lancer les tests automatiques
+## Lancer les tests
 
 ```bash
 pytest -v
 ```
 
 ## Organisation des branches Git
-- `main` : socle FastAPI + MySQL/SQLAlchemy + AST + Scoring fixe 40/30/30 + Mocks (ce dépôt)
+- `main` : socle FastAPI + MySQL/SQLAlchemy + contrat API + Mocks
 - `feat/sandbox` : exécution isolée Docker (`--network none`, `--read-only`, `pytest`, `probe.py`)
+- `feat/analysis` : analyse statique Python avec `ast` (+ `radon`/`ruff`)
+- `feat/scoring` : formule de note fixe (40 % tests + 30 % questions + 30 % défi) + flags
 - `feat/llm` : intégration Gemini API (JSON structuré + Pydantic) + fallback
-- `feat/quality` : suggestions refactorisation (`ruff`, `radon`)

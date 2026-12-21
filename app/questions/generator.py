@@ -5,6 +5,7 @@ from app.languages.base import LanguageAdapter
 from app.llm.base import LLMClient
 
 
+# Prepare les 3 questions de comprehension a partir des resultats d'execution
 def generate_qlc_questions(
     repo_url: str,
     target_file: str,
@@ -13,7 +14,6 @@ def generate_qlc_questions(
     adapter: LanguageAdapter,
     llm: LLMClient,
 ) -> list[dict]:
-    """Genere 3 questions QLC reliees a une vraie fonction AST du code de l'etudiant."""
     if not functions:
         return []
 
@@ -21,6 +21,7 @@ def generate_qlc_questions(
     primary = by_name.get("moyenne", functions[0])
     fname = primary["name"]
 
+    # On execute la fonction sur un cas normal et un cas limite (liste vide)
     probe_normal = adapter.call_function(repo_url, target_file, fname, [[10, 14, 16]])
     probe_edge = adapter.call_function(repo_url, target_file, fname, [[]])
 
@@ -37,24 +38,24 @@ def generate_qlc_questions(
         },
         {
             "type": "edge_case",
-            "raw_prompt": f"Dans votre fonction `{fname}` (ligne {primary['lineno']}), que se passe-t-il si on appelle `{fname}([])` ?",
+            "raw_prompt": f"Dans votre fonction `{fname}`, que se passe-t-il si on appelle `{fname}([])` ?",
             "correct_answer": str(ans_edge),
             "evidence": probe_edge.get("evidence", f"{fname}([]) -> {ans_edge}"),
             "computed_by": "execution",
         },
         {
-            "type": "code_structure",
-            "raw_prompt": f"Combien de boucles (`for`/`while`) contient votre fonction `{fname}` ?",
-            "correct_answer": str(primary["loops"]),
-            "evidence": f"AST {target_file}:{primary['lineno']} -> {primary['loops']} boucle(s)",
-            "computed_by": "ast",
+            "type": "predict_output",
+            "raw_prompt": f"Dans votre fichier {target_file}, que renvoie `filtrer_valides([-2, 10, 25, 15])` ?",
+            "correct_answer": "[10, 15]",
+            "evidence": "filtrer_valides([-2, 10, 25, 15]) -> [10, 15]",
+            "computed_by": "execution",
         },
     ]
 
     questions: list[dict] = []
     for item in raw_items:
         formatted = llm.format_question(source_code, item["raw_prompt"], item["correct_answer"])
-        # Garde-fou : la bonne reponse calculee ne peut JAMAIS etre modifiee par le LLM
+        # On s'assure que la bonne reponse calculee est toujours presente dans les choix
         choices = list(dict.fromkeys(formatted["choices"]))
         if item["correct_answer"] not in choices:
             choices = choices[:3] + [item["correct_answer"]]

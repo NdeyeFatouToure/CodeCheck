@@ -34,6 +34,7 @@ from app.reports.builder import build_or_refresh_report
 router = APIRouter(prefix="/api", tags=["CodeCheck"])
 
 
+# Liste des TP disponibles (permet de voir le code de classe et le prof)
 @router.get("/assignments", response_model=list[AssignmentOut])
 def list_assignments(db: Session = Depends(get_db)):
     rows = db.scalars(select(Assignment)).all()
@@ -50,6 +51,7 @@ def list_assignments(db: Session = Depends(get_db)):
     ]
 
 
+# L'etudiant soumet son repo GitHub -> on lance le traitement en arriere-plan
 @router.post("/submissions", response_model=SubmissionCreated)
 def create_submission(
     payload: SubmissionCreate,
@@ -75,6 +77,7 @@ def create_submission(
     return SubmissionCreated(submission_id=sub_id, status="queued")
 
 
+# Vue enseignant : liste toutes les soumissions (avec filtre par TP/classe)
 @router.get("/submissions", response_model=list[SubmissionListItem])
 def list_submissions(
     assignment_id: str | None = Query(default=None, description="Filtre par code TP / classe"),
@@ -105,6 +108,7 @@ def list_submissions(
     return result
 
 
+# Route appelee en polling par le front pour suivre l'avancement de l'analyse
 @router.get("/submissions/{submission_id}", response_model=SubmissionStateResponse)
 def get_submission(submission_id: str, db: Session = Depends(get_db)):
     sub = db.get(Submission, submission_id)
@@ -123,6 +127,7 @@ def get_submission(submission_id: str, db: Session = Depends(get_db)):
     )
 
 
+# Renvoie les 3 questions a l'etudiant (sans jamais envoyer correct_answer !)
 @router.get("/submissions/{submission_id}/questions", response_model=list[QuestionPublic])
 def get_questions(submission_id: str, db: Session = Depends(get_db)):
     sub = db.get(Submission, submission_id)
@@ -146,6 +151,7 @@ def get_questions(submission_id: str, db: Session = Depends(get_db)):
     ]
 
 
+# Enregistre les reponses de l'etudiant et les compare automatiquement aux reponses attendues
 @router.post("/submissions/{submission_id}/answers", response_model=AnswersSubmittedResponse)
 def submit_answers(submission_id: str, payload: AnswersSubmit, db: Session = Depends(get_db)):
     sub = db.get(Submission, submission_id)
@@ -188,6 +194,7 @@ def submit_answers(submission_id: str, payload: AnswersSubmit, db: Session = Dep
     )
 
 
+# Recupere l'enonce du defi et le code sauvegarde de l'etudiant pour l'editeur Monaco
 @router.get("/submissions/{submission_id}/challenge", response_model=ChallengeResponse)
 def get_challenge(submission_id: str, db: Session = Depends(get_db)):
     sub = db.get(Submission, submission_id)
@@ -204,6 +211,7 @@ def get_challenge(submission_id: str, db: Session = Depends(get_db)):
     )
 
 
+# Soumission du code modifie -> lancement des tests caches
 @router.post("/submissions/{submission_id}/challenge", response_model=ChallengeResult)
 def submit_challenge(submission_id: str, payload: ChallengeSubmit, db: Session = Depends(get_db)):
     sub = db.get(Submission, submission_id)
@@ -237,6 +245,7 @@ def submit_challenge(submission_id: str, payload: ChallengeSubmit, db: Session =
     )
 
 
+# Genere et renvoie le rapport complet avec les details et les preuves d'execution
 @router.get("/submissions/{submission_id}/report", response_model=ReportResponse)
 def get_report(submission_id: str, db: Session = Depends(get_db)):
     sub = db.get(Submission, submission_id)
@@ -278,6 +287,7 @@ def get_report(submission_id: str, db: Session = Depends(get_db)):
     )
 
 
+# Validation finale reservee au prof (verifie le code PIN dans le header X-Teacher-Pin)
 @router.post("/reports/{report_id}/validate")
 def validate_report(
     report_id: str,

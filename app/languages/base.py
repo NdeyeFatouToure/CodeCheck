@@ -2,9 +2,8 @@ from pathlib import Path
 from typing import Protocol
 
 
+# Interface commune pour les langages (Python d'abord, plus tard Java/JS sans tout casser)
 class LanguageAdapter(Protocol):
-    """Port Strategy : isole tout ce qui depend du langage (Python aujourd'hui, Java/JS plus tard)."""
-
     def fetch_source_snapshot(self, repo_url: str, target_file: str) -> str: ...
     def run_tests(self, repo_url: str, tests_dir: Path) -> dict: ...
     def call_function(self, repo_url: str, target_file: str, func_name: str, args: list) -> dict: ...

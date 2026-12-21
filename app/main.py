@@ -17,8 +17,8 @@ logging.basicConfig(
 logger = logging.getLogger("codecheck")
 
 
+# Charge les TP du dossier assignments/ (ex: tp1) dans la base au demarrage
 def seed_default_assignments() -> None:
-    """Charge automatiquement les TP presents dans assignments/ (ex: tp1) dans la base."""
     if not ASSIGNMENTS_DIR.exists():
         return
 
@@ -45,21 +45,23 @@ def seed_default_assignments() -> None:
         db.commit()
 
 
+# Initialise les tables MySQL et les donnees de depart au lancement du serveur
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     Base.metadata.create_all(bind=engine)
     seed_default_assignments()
-    logger.info("CodeCheck API demarree (tables initialisees et TP1 charge).")
+    logger.info("CodeCheck API demarree (tables creees et TP1 pret).")
     yield
 
 
 app = FastAPI(
     title="CodeCheck API",
     version="0.1.0",
-    description="API d'evaluation de comprehension de code — Hackathon ISI Genie Logiciel.",
+    description="API backend du projet CodeCheck — Hackathon ISI Genie Logiciel.",
     lifespan=lifespan,
 )
 
+# Autorise le frontend React (localhost:5173) a appeler l'API
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[FRONTEND_ORIGIN, "http://127.0.0.1:5173"],
@@ -71,6 +73,7 @@ app.add_middleware(
 app.include_router(api_router)
 
 
+# Route simple pour verifier que le serveur tourne bien
 @app.get("/health", tags=["System"])
 def healthcheck():
     return {"status": "ok", "service": "codecheck-backend"}

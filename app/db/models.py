@@ -11,6 +11,7 @@ class Base(DeclarativeBase):
     pass
 
 
+# Table des TP (chaque TP appartient a une classe / un prof)
 class Assignment(Base):
     __tablename__ = "assignments"
 
@@ -25,6 +26,7 @@ class Assignment(Base):
     challenge_target_file: Mapped[str] = mapped_column(String(120))
 
 
+# Table des soumissions d'etudiants (1 TP -> 0..* soumissions)
 class Submission(Base):
     __tablename__ = "submissions"
 
@@ -34,6 +36,8 @@ class Submission(Base):
     repo_url: Mapped[str] = mapped_column(String(500))
     status: Mapped[str] = mapped_column(String(20), default="queued")
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    # On garde une copie du fichier cible pour l'afficher dans l'editeur du defi
     source_code_snapshot: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     tests_passed: Mapped[int] = mapped_column(Integer, default=0)
@@ -53,6 +57,7 @@ class Submission(Base):
     )
 
 
+# Table des questions posees sur le code de l'etudiant (1 soumission -> 0..* questions)
 class Question(Base):
     __tablename__ = "questions"
 
@@ -64,6 +69,7 @@ class Question(Base):
     target_lineno: Mapped[int] = mapped_column(Integer, default=1)
     prompt_text: Mapped[str] = mapped_column(Text)
     choices_json: Mapped[str] = mapped_column(Text)
+    # Reste uniquement cote serveur (jamais renvoyee dans GET /questions)
     correct_answer: Mapped[str] = mapped_column(String(300))
     execution_evidence: Mapped[str | None] = mapped_column(Text, nullable=True)
     computed_by: Mapped[str] = mapped_column(String(30), default="execution")
@@ -74,6 +80,7 @@ class Question(Base):
     )
 
 
+# Reponse de l'etudiant a une question (UNIQUE sur question_id -> relation 1 a 0..1)
 class Answer(Base):
     __tablename__ = "answers"
 
@@ -88,6 +95,7 @@ class Answer(Base):
     question: Mapped["Question"] = relationship(back_populates="answer")
 
 
+# Rapport final pour l'enseignant (UNIQUE sur submission_id -> relation 1 a 0..1)
 class Report(Base):
     __tablename__ = "reports"
 
@@ -103,6 +111,7 @@ class Report(Base):
     explanation_text: Mapped[str] = mapped_column(Text, default="")
     refactor_suggestions_json: Mapped[str] = mapped_column(Text, default="[]")
 
+    # Validation humaine finale par le prof
     teacher_validation: Mapped[str | None] = mapped_column(String(30), nullable=True)
     teacher_note: Mapped[str | None] = mapped_column(Text, nullable=True)
     validated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
