@@ -1,0 +1,196 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CodeCheck - Créer un TP</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="creer_un_tp.css">
+</head>
+<body>
+
+    <header class="topbar">
+        <div class="topbar-content">
+
+            <a href="#" class="logo">
+                <span class="logo-icon">‹›</span>
+                <span>CodeCheck</span>
+            </a>
+
+            <nav class="navigation">
+                <a href="#" class="nav-link">Soumissions</a>
+                <a href="#" class="nav-link active">Créer un TP</a>
+            </nav>
+
+            <span class="role">Enseignant</span>
+
+        </div>
+    </header>
+
+    <main class="container">
+
+        <section class="page-header">
+            <p class="eyebrow">GESTION DES TRAVAUX PRATIQUES</p>
+            <h1>Créer un TP</h1>
+            <p class="subtitle">
+                Configurez le sujet et les éléments nécessaires à son évaluation.
+            </p>
+        </section>
+
+        <form id="formulaireTP">
+
+            <div class="form-grid">
+
+                <!-- Colonne gauche -->
+                <section class="card subject-card">
+
+                    <h2>Sujet du TP</h2>
+
+                    <div class="form-group">
+                        <label for="titre">Titre du TP</label>
+                        <input
+                            type="text"
+                            id="titre"
+                            placeholder="Ex. : Listes et fonctions"
+                        >
+                    </div>
+
+                    <div class="form-group">
+                        <label for="classe">Classe</label>
+                        <select id="classe">
+                            <option value="">Sélectionner une classe</option>
+                            <option>Python A</option>
+                            <option>Python B</option>
+                            <option>JavaScript A</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="enonce">Énoncé</label>
+                        <textarea
+                            id="enonce"
+                            class="enonce"
+                            placeholder="Décrivez les objectifs, les exercices et les contraintes du TP."
+                        ></textarea>
+                    </div>
+
+                    <div class="form-group last-group">
+                        <label for="defi">Consigne du défi de modification</label>
+                        <textarea
+                            id="defi"
+                            class="defi"
+                            placeholder="Ex. : gérer le cas d’une liste vide."
+                        ></textarea>
+                    </div>
+
+                </section>
+
+                <!-- Colonne droite -->
+                <section class="card evaluation-card">
+
+                    <h2>Configuration de l’évaluation</h2>
+
+                    <div class="form-group">
+                        <label for="testsPublics">Tests publics</label>
+
+                        <label class="upload-zone" for="testsPublics">
+                            <span class="upload-icon">⇧</span>
+                            <span class="upload-text">
+                                <strong>Déposer des fichiers ou parcourir</strong>
+                                <small>Visibles par les étudiants. · .py ou .zip</small>
+                            </span>
+                        </label>
+
+                        <input
+                            type="file"
+                            id="testsPublics"
+                            class="file-input"
+                            accept=".py,.zip"
+                            multiple
+                        >
+                    </div>
+
+                    <div class="form-group">
+                        <label for="testsCaches">Tests cachés</label>
+
+                        <label class="upload-zone" for="testsCaches">
+                            <span class="upload-icon">⇧</span>
+                            <span class="upload-text">
+                                <strong>Déposer des fichiers ou parcourir</strong>
+                                <small>Réservés à l’évaluation. · .py ou .zip</small>
+                            </span>
+                        </label>
+
+                        <input
+                            type="file"
+                            id="testsCaches"
+                            class="file-input"
+                            accept=".py,.zip"
+                            multiple
+                        >
+                    </div>
+
+                    <div class="form-group requirements-group">
+                        <label for="requirements">
+                            Dépendances (requirements.txt)
+                        </label>
+
+                        <textarea
+                            id="requirements"
+                            class="code-editor"
+                            spellcheck="false"
+                        ># Une dépendance par ligne pytest==8.3.5</textarea>
+                    </div>
+
+                </section>
+
+            </div>
+
+            <!-- Environnement d'exécution -->
+            <section class="card execution-card">
+
+                <div class="execution-info">
+                    <h3>Environnement d’exécution</h3>
+
+                    <p>
+                        Les dépendances et les tests sont installés dans un environnement isolé.
+                    </p>
+
+                    <div class="environment-status">
+                        <span>Préparation de l'environnement...</span>
+                        <span class="arrow">→</span>
+                        <strong>Environnement prêt</strong>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn-create">
+                    Créer le TP
+                </button>
+
+            </section>
+
+        </form>
+
+    </main>
+
+    <footer class="footer">
+        <div>
+            <span>CodeCheck</span>
+            <span class="slash">/</span>
+            <span>Espace enseignant</span>
+        </div>
+
+        <p>Évaluation de la compréhension du code</p>
+    </footer>
+
+    <script>
+        document.getElementById("formulaireTP").addEventListener("submit", function(event) {
+            event.preventDefault();
+            alert("Le formulaire du TP est prêt à être traité.");
+        });
+    </script>
+
+</body>
+</html>

@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CodeCheck – Soumettre mon TP</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="soumission_depot.css">
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <a class="brand" href="#">
+      <span class="brand-logo">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 8-4 4 4 4"/><path d="m16 8 4 4-4 4"/><path d="m10.5 14 3-4"/></svg>
+      </span>
+      CodeCheck
+    </a>
+    <nav><a href="#">Mon TP</a></nav>
+    <span class="role">Étudiant</span>
+  </div>
+</header>
+
+<main>
+  <div class="hero-icon">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2d6fba" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/><path d="m10 10-2 2 2 2"/><path d="m14 14 2-2-2-2"/></svg>
+  </div>
+
+  <div class="eyebrow">Espace étudiant</div>
+  <h1>Soumettre mon TP</h1>
+  <p class="lead">Indiquez votre dépôt pour lancer la vérification de votre travail.</p>
+
+  <form class="card" onsubmit="event.preventDefault()">
+    <div class="field">
+      <label for="nom">Nom de l'étudiant</label>
+      <div class="control">
+        <input id="nom" type="text" placeholder="Ex. : Camille Bernard" autocomplete="name">
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="url">URL du dépôt GitHub</label>
+      <div class="control has-icon">
+        <span class="icon-left">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5d6f88" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+        </span>
+        <input id="url" type="url" placeholder="https://github.com/etudiant/mon-tp">
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="tp">Choisir le TP</label>
+      <div class="control">
+        <select id="tp">
+          <option>TP 03 · Listes et fonctions</option>
+          <option>TP 01 · Variables et conditions</option>
+          <option>TP 02 · Boucles</option>
+          <option>TP 04 · Fichiers</option>
+        </select>
+        <span class="icon-right">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5d6f88" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+        </span>
+      </div>
+    </div>
+
+    <button class="submit" type="submit">
+      Lancer l'analyse
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+    </button>
+  </form>
+
+  <div class="secure">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5d6f88" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>
+    Votre code est exécuté dans un environnement isolé, sans accès Internet.
+  </div>
+</main>
+
+<footer>
+  <div class="crumb">CodeCheck<span>/</span>Espace étudiant</div>
+  <div>Évaluation de la compréhension du code</div>
+</footer>
+
+</body>
+</html>

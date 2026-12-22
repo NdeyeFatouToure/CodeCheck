@@ -1,0 +1,253 @@
+
+.suivi-page {
+  min-height: 100vh;
+  padding: 48px 20px;
+  background: #f5f7fb;
+  color: #1e293b;
+}
+
+.suivi-conteneur {
+  width: 100%;
+  max-width: 850px;
+  margin: 0 auto;
+}
+
+.suivi-etiquette {
+  color: #2563eb;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 2px;
+}
+
+.suivi-page h1 {
+  margin: 12px 0;
+  font-size: 34px;
+}
+
+.suivi-introduction {
+  color: #64748b;
+  line-height: 1.6;
+}
+
+.suivi-statut {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 32px;
+  padding: 24px;
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+}
+
+.suivi-statut-icone {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  background: #dbeafe;
+  color: #2563eb;
+  font-size: 28px;
+}
+
+.suivi-statut h2,
+.suivi-progression h2,
+.suivi-etapes h2 {
+  margin-top: 0;
+}
+
+.suivi-statut p,
+.suivi-etape p {
+  margin-bottom: 0;
+  color: #64748b;
+  line-height: 1.5;
+}
+
+.suivi-badge,
+.suivi-etape-badge {
+  margin-left: auto;
+  padding: 7px 10px;
+  border-radius: 20px;
+  background: #dbeafe;
+  color: #1d4ed8;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.suivi-progression,
+.suivi-etapes {
+  margin-top: 24px;
+  padding: 24px;
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+}
+
+.suivi-progression-titre {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.suivi-progression-titre span {
+  color: #64748b;
+  font-size: 14px;
+}
+
+.suivi-barre {
+  height: 9px;
+  overflow: hidden;
+  border-radius: 20px;
+  background: #e2e8f0;
+}
+
+.suivi-barre-remplie {
+  width: 50%;
+  height: 100%;
+  border-radius: 20px;
+  background: #2563eb;
+}
+
+.suivi-etape {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 20px 0;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.suivi-etape:last-child {
+  border-bottom: none;
+}
+
+.suivi-numero {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #f1f5f9;
+  color: #64748b;
+  font-weight: 700;
+}
+
+.suivi-numero.termine {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.suivi-numero.en_cours {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.suivi-etape-contenu {
+  flex: 1;
+}
+
+.suivi-etape h3 {
+  margin: 0 0 6px;
+  font-size: 16px;
+}
+
+.suivi-etape-badge.termine {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.suivi-etape-badge.en_attente {
+  background: #f1f5f9;
+  color: #64748b;
+}
+
+.suivi-actions {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 28px;
+}
+
+.suivi-bouton-principal,
+.suivi-bouton-secondaire {
+  display: inline-block;
+  padding: 12px 18px;
+  border-radius: 8px;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.suivi-bouton-principal {
+  background: #2563eb;
+  color: white;
+}
+
+.suivi-bouton-principal:hover {
+  background: #1d4ed8;
+}
+
+.suivi-bouton-secondaire {
+  border: 1px solid #cbd5e1;
+  background: white;
+  color: #334155;
+}
+
+.suivi-bouton-secondaire:hover {
+  background: #f1f5f9;
+}
+
+.suivi-note {
+  margin-top: 24px;
+  color: #64748b;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+@media (max-width: 600px) {
+  .suivi-page {
+    padding: 28px 14px;
+  }
+
+  .suivi-page h1 {
+    font-size: 27px;
+  }
+
+  .suivi-statut {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    padding: 18px;
+  }
+
+  .suivi-badge {
+    margin-left: 0;
+  }
+
+  .suivi-progression,
+  .suivi-etapes {
+    padding: 18px;
+  }
+
+  .suivi-etape {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .suivi-etape-badge {
+    margin-left: 54px;
+  }
+
+  .suivi-actions {
+    flex-direction: column;
+  }
+
+  .suivi-actions a {
+    text-align: center;
+  }
+}
