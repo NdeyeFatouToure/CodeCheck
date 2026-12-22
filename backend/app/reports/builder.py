@@ -1,4 +1,5 @@
 import json
+import re
 import uuid
 from sqlalchemy.orm import Session
 
@@ -6,12 +7,198 @@ from app.db.models import Report, Submission
 from app.llm.base import LLMClient
 from app.scoring.engine import compute_scores
 
+# Filtre defensif supplementaire uniquement : la vraie separation repose sur le fait
+# que submission.tests_raw_json ne contient que les resultats des tests publics.
+_HIDDEN_TEST_MARKERS = ("tests_caches", "test_defi", "hidden")
+_FAILED_OUTCOMES = frozenset({"failed", "error"})
+_TEST_PHASES = ("call", "setup", "teardown")
+_MAX_ERROR_LENGTH = 300
+_DEFAULT_ERROR_MESSAGE = "Échec du test public."
+
+_PATH_SEG_WITH_SPACES = (
+    r"""[^\s\\/<>:"'|?*,;=!()\[\]]+"""
+    r"""(?: (?!\\|/|[A-Za-z]:[\\/])[^\s\\/<>:"'|?*,;=!()\[\]]+)*"""
+)
+_QUOTED_ABS_PATH_RE = re.compile(
+    r"""(['"])((?:[A-Za-z]:[\\/]|\\\\|/(?:[^/'"\r\n]+/)+)[^'"\r\n]+)\1"""
+)
+_WINDOWS_ABS_PATH_RE = re.compile(
+    rf"""(?<![A-Za-z0-9_])[A-Za-z]:[\\/](?:{_PATH_SEG_WITH_SPACES}[\\/])*[^\s'"`,:;)\]]+"""
+)
+_UNC_PATH_RE = re.compile(
+    rf"""\\\\[A-Za-z0-9._-]+\\(?:{_PATH_SEG_WITH_SPACES}[\\/])*[^\s'"`,:;)\]]+"""
+)
+_POSIX_ABS_PATH_RE = re.compile(
+    rf"""(?<![A-Za-z0-9:/._-])/(?:{_PATH_SEG_WITH_SPACES}/)+[^\s'"`,:;)\]]+"""
+)
+_TRACEBACK_LINE_RE = re.compile(
+    r"""^\s*(?:Traceback \(most recent call last\):|File ["'].+["'], line \d+)"""
+)
+_CARET_LINE_RE = re.compile(r"""^\s*[~^]+\s*$""")
+
+
+def _safe_filename(raw_path: object) -> str:
+    if not isinstance(raw_path, str):
+        return ""
+    cleaned = raw_path.strip()
+    if not cleaned:
+        return ""
+    name = cleaned.replace("\\", "/").rsplit("/", 1)[-1].strip()
+    if len(name) >= 2 and name[1] == ":" and name[0].isalpha():
+        name = name[2:].strip()
+    return name
+
+
+def _replace_quoted_path(match: re.Match[str]) -> str:
+    quote = match.group(1)
+    filename = _safe_filename(match.group(2)) or "<chemin>"
+    return f"{quote}{filename}{quote}"
+
+
+def _replace_abs_path(match: re.Match[str]) -> str:
+    return _safe_filename(match.group(0)) or "<chemin>"
+
+
+def _sanitize_error_message(raw_message: object) -> str:
+    if not isinstance(raw_message, str):
+        return _DEFAULT_ERROR_MESSAGE
+
+    lines = [line.strip() for line in raw_message.splitlines() if line.strip()]
+    if not lines:
+        return _DEFAULT_ERROR_MESSAGE
+
+    if any(_TRACEBACK_LINE_RE.match(line) for line in lines):
+        meaningful: list[str] = []
+        skip_source_line = False
+        for line in lines:
+            if _TRACEBACK_LINE_RE.match(line):
+                skip_source_line = line.lstrip().startswith("File ")
+                continue
+            if _CARET_LINE_RE.match(line):
+                continue
+            if skip_source_line:
+                skip_source_line = False
+                continue
+            meaningful.append(line)
+        candidate = meaningful[-1] if meaningful else ""
+    else:
+        candidate = lines[0]
+
+    if not candidate or _TRACEBACK_LINE_RE.match(candidate):
+        return _DEFAULT_ERROR_MESSAGE
+
+    cleaned = _QUOTED_ABS_PATH_RE.sub(_replace_quoted_path, candidate)
+    cleaned = _WINDOWS_ABS_PATH_RE.sub(_replace_abs_path, cleaned)
+    cleaned = _UNC_PATH_RE.sub(_replace_abs_path, cleaned)
+    cleaned = _POSIX_ABS_PATH_RE.sub(_replace_abs_path, cleaned)
+
+    cleaned = cleaned.strip()
+    if not cleaned:
+        return _DEFAULT_ERROR_MESSAGE
+    return cleaned[:_MAX_ERROR_LENGTH]
+
+
+def _is_hidden_test(nodeid: str, raw_path: str) -> bool:
+    combined = f"{nodeid} {raw_path}".lower()
+    return any(marker in combined for marker in _HIDDEN_TEST_MARKERS)
+
+
+def _is_failed_item(test_item: dict) -> bool:
+    outcome = test_item.get("outcome")
+    if isinstance(outcome, str) and outcome in _FAILED_OUTCOMES:
+        return True
+    for phase_name in _TEST_PHASES:
+        phase = test_item.get(phase_name)
+        if isinstance(phase, dict):
+            phase_outcome = phase.get("outcome")
+            if isinstance(phase_outcome, str) and phase_outcome in _FAILED_OUTCOMES:
+                return True
+    return False
+
+
+def _extract_crash(test_item: dict) -> dict:
+    for phase_name in _TEST_PHASES:
+        phase = test_item.get(phase_name)
+        if not isinstance(phase, dict):
+            continue
+        phase_outcome = phase.get("outcome")
+        if isinstance(phase_outcome, str) and phase_outcome in _FAILED_OUTCOMES:
+            crash = phase.get("crash")
+            return crash if isinstance(crash, dict) else {}
+
+    outcome = test_item.get("outcome")
+    if not (isinstance(outcome, str) and outcome in _FAILED_OUTCOMES):
+        return {}
+
+    for phase_name in _TEST_PHASES:
+        phase = test_item.get(phase_name)
+        if isinstance(phase, dict) and isinstance(phase.get("crash"), dict):
+            return phase["crash"]
+    return {}
+
+
+def extract_test_errors(tests_raw_json: str | None) -> list[dict]:
+    """Extrait les erreurs concises des tests publics echoues (format pytest-json-report)."""
+    if not isinstance(tests_raw_json, str) or not tests_raw_json.strip():
+        return []
+
+    try:
+        data = json.loads(tests_raw_json)
+    except (json.JSONDecodeError, TypeError):
+        return []
+
+    if not isinstance(data, dict):
+        return []
+
+    tests = data.get("tests")
+    if not isinstance(tests, list):
+        return []
+
+    errors: list[dict] = []
+    for item in tests:
+        if not isinstance(item, dict) or not _is_failed_item(item):
+            continue
+
+        raw_nodeid = item.get("nodeid")
+        nodeid = raw_nodeid.strip() if isinstance(raw_nodeid, str) else ""
+
+        crash = _extract_crash(item)
+        raw_path = crash.get("path")
+        path_str = raw_path if isinstance(raw_path, str) else ""
+
+        if _is_hidden_test(nodeid, path_str):
+            continue
+
+        test_name = nodeid.rsplit("::", 1)[-1].strip() or "test_inconnu"
+        nodeid_file = nodeid.split("::", 1)[0] if nodeid else ""
+        file_name = _safe_filename(path_str) or _safe_filename(nodeid_file)
+
+        raw_line = crash.get("lineno")
+        line_no = (
+            raw_line
+            if isinstance(raw_line, int) and not isinstance(raw_line, bool) and raw_line > 0
+            else None
+        )
+
+        error_msg = _sanitize_error_message(crash.get("message"))
+
+        errors.append(
+            {
+                "test": test_name,
+                "file": file_name,
+                "line": line_no,
+                "error": error_msg,
+            }
+        )
+
+    return errors
+
 
 # Cree ou met a jour le rapport final d'une soumission dans la base
 def build_or_refresh_report(db: Session, submission: Submission, llm: LLMClient) -> Report:
     correct_count = sum(1 for q in submission.questions if q.answer and q.answer.is_correct)
 
-    # Appel au module scoring (placeholder pour l'instant, vraie formule sur feat/scoring)
+    # Calcul deterministe de la note finale (40/30/30) et des flags objectifs
     calc = compute_scores(
         tests_passed=submission.tests_passed,
         tests_total=submission.tests_total,
@@ -21,7 +208,14 @@ def build_or_refresh_report(db: Session, submission: Submission, llm: LLMClient)
         challenge_total=submission.challenge_total,
     )
 
-    explanation = llm.generate_explanation({"scores": calc["scores"], "flags": calc["flags"]})
+    test_errors = extract_test_errors(submission.tests_raw_json)
+    explanation = llm.generate_explanation(
+        {
+            "scores": calc["scores"],
+            "flags": calc["flags"],
+            "test_errors": test_errors,
+        }
+    )
     suggestions = [
         "Gérer explicitement les listes vides (ex. lever ValueError au lieu de ZeroDivisionError).",
         "Ajouter des docstrings courtes sur chaque fonction pour clarifier le comportement attendu.",
