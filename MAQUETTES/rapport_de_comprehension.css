@@ -1,0 +1,432 @@
+
+* {
+    box-sizing: border-box;
+}
+
+:root {
+    --navy: #243e5d;
+    --blue: #3475b7;
+    --page: #f4f8fb;
+    --line: #dce3e8;
+    --muted: #647180;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    background: var(--page);
+    color: var(--navy);
+    font-family: "Inter", Arial, sans-serif;
+    font-size: 14px;
+}
+
+/* Barre de navigation */
+
+.topbar {
+    height: 76px;
+    flex-shrink: 0;
+    background: #fff;
+    border-bottom: 1px solid var(--line);
+}
+
+.topbar-inner {
+    max-width: 1264px;
+    height: 100%;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: relative;
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: #203b5a;
+    font-size: 21px;
+    font-weight: 800;
+    letter-spacing: -0.7px;
+    text-decoration: none;
+}
+
+.brand-icon {
+    width: 36px;
+    height: 36px;
+    display: grid;
+    place-items: center;
+    border-radius: 10px;
+    background: #3276b8;
+    color: white;
+    font-size: 21px;
+    font-weight: 700;
+}
+
+.nav-report {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 10px 13px;
+    border-radius: 9px;
+    background: #edf5ff;
+    color: #376fa8;
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.teacher-pill {
+    padding: 8px 13px;
+    border: 1px solid #dfe5ea;
+    border-radius: 22px;
+    background: #fbfcfd;
+    color: #243b56;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+/* Contenu principal */
+
+.container {
+    width: min(1200px, calc(100% - 48px));
+    margin: 40px auto 0;
+    flex: 1;
+}
+
+.page-heading {
+    margin-bottom: 21px;
+}
+
+.eyebrow {
+    margin: 0 0 10px;
+    color: #3977b2;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 1.1px;
+}
+
+h1 {
+    margin: 0;
+    color: #203b5a;
+    font-size: 36px;
+    line-height: 1.2;
+    font-weight: 800;
+    letter-spacing: -1.3px;
+}
+
+.subtitle {
+    margin: 12px 0 0;
+    color: var(--muted);
+    font-size: 14px;
+}
+
+.subtitle span {
+    margin: 0 5px;
+    color: #8c99a6;
+}
+
+.subtitle strong {
+    color: #293f5a;
+    font-weight: 600;
+}
+
+/* Cartes de statistiques */
+
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 20px;
+}
+
+.stat-card {
+    min-height: 132px;
+    padding: 22px 21px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    box-shadow: 0 4px 10px rgba(30, 54, 75, 0.025);
+}
+
+.stat-card h2 {
+    margin: 0 0 9px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.stat-value {
+    margin: 0 0 9px;
+    color: #243e5d;
+    font-size: 30px;
+    line-height: 1;
+    font-weight: 800;
+    letter-spacing: -0.8px;
+}
+
+.stat-value span {
+    font-size: 19px;
+    font-weight: 600;
+}
+
+.stat-description {
+    margin: 0;
+    color: #6c7886;
+    font-size: 12px;
+}
+
+/* Carte de note mise en évidence */
+
+.featured-card {
+    background: #eaf4ff;
+    border: 1px solid #3475b7;
+}
+
+.featured-card .stat-value {
+    color: #3475b7;
+}
+
+/* Cartes générales */
+
+.card {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    box-shadow: 0 4px 10px rgba(30, 54, 75, 0.025);
+}
+
+/* Synthèse pédagogique */
+
+.summary-card {
+    padding: 22px;
+    margin-bottom: 20px;
+}
+
+.summary-card h2,
+.decision-card h2 {
+    margin: 0;
+    color: #263f5d;
+    font-size: 18px;
+    line-height: 1.4;
+    font-weight: 750;
+    letter-spacing: -0.3px;
+}
+
+.summary-text {
+    margin: 13px 0;
+    color: #34465b;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.warning-message {
+    min-height: 44px;
+    padding: 13px 15px;
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    border-radius: 8px;
+    background: #fff5d8;
+    color: #785d14;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.warning-icon {
+    font-size: 17px;
+    flex-shrink: 0;
+}
+
+/* Décision de l'enseignant */
+
+.decision-card {
+    padding: 22px;
+    margin-bottom: 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+}
+
+.decision-text p {
+    margin: 5px 0 0;
+    color: #647180;
+    font-size: 13px;
+}
+
+.decision-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+}
+
+.decision-actions button {
+    min-height: 43px;
+    padding: 0 16px;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.btn-secondary {
+    border: 1px solid #dce3e8;
+    background: #fff;
+    color: #293f5a;
+}
+
+.btn-secondary:hover {
+    background: #f5f8fb;
+}
+
+.btn-primary {
+    border: 1px solid #3475b7;
+    background: #3475b7;
+    color: #fff;
+}
+
+.btn-primary:hover {
+    background: #28659f;
+}
+
+/* Retour aux soumissions */
+
+.back-container {
+    margin-top: 0;
+}
+
+.btn-back {
+    min-height: 45px;
+    padding: 0 15px;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    border: 1px solid #dce3e8;
+    border-radius: 8px;
+    background: #fff;
+    color: #293f5a;
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.btn-back:hover {
+    background: #f5f8fb;
+}
+
+/* Pied de page */
+
+.footer {
+    width: min(1264px, calc(100% - 48px));
+    margin: 35px auto 17px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    color: #586778;
+    font-size: 12px;
+}
+
+.footer div {
+    display: flex;
+    gap: 8px;
+}
+
+.footer p {
+    margin: 0;
+}
+
+.slash {
+    color: #8d99a5;
+}
+
+/* Tablettes */
+
+@media (max-width: 1000px) {
+    .topbar-inner {
+        width: calc(100% - 40px);
+    }
+
+    .stats-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .decision-card {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}
+
+/* Téléphones */
+
+@media (max-width: 600px) {
+    .topbar {
+        height: 66px;
+    }
+
+    .topbar-inner {
+        width: calc(100% - 28px);
+    }
+
+    .brand {
+        font-size: 18px;
+    }
+
+    .brand-icon {
+        width: 32px;
+        height: 32px;
+    }
+
+    .nav-report {
+        display: none;
+    }
+
+    .container {
+        width: calc(100% - 28px);
+        margin-top: 28px;
+    }
+
+    h1 {
+        font-size: 28px;
+    }
+
+    .stats-grid {
+        grid-template-columns: 1fr;
+        gap: 12px;
+    }
+
+    .stat-card {
+        min-height: 115px;
+    }
+
+    .summary-card {
+        padding: 18px;
+    }
+
+    .decision-card {
+        padding: 18px;
+    }
+
+    .decision-actions {
+        width: 100%;
+        flex-direction: column;
+    }
+
+    .decision-actions button {
+        width: 100%;
+    }
+
+    .warning-message {
+        align-items: flex-start;
+    }
+
+    .footer {
+        width: calc(100% - 28px);
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 12px;
+        margin-top: 28px;
+    }
+}

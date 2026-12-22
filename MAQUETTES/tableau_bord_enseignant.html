@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CodeCheck - Soumissions du TP</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="tableau_bord_enseignant.css">
+</head>
+<body>
+
+    <header class="topbar">
+        <div class="topbar-inner">
+
+            <a href="#" class="brand">
+                <span class="brand-icon">‹›</span>
+                <span>CodeCheck</span>
+            </a>
+
+            <nav class="navigation">
+                <a href="#" class="nav-link active">Soumissions</a>
+                <a href="#" class="nav-link">Créer un TP</a>
+            </nav>
+
+            <span class="role-pill">Enseignant</span>
+
+        </div>
+    </header>
+
+    <main class="container">
+
+        <section class="access-banner">
+            <div class="access-info">
+                <span class="lock-icon">♙</span>
+                <strong>Accès enseignant protégé par un code PIN</strong>
+            </div>
+
+            <span class="access-status">Accès autorisé</span>
+        </section>
+
+        <section class="page-heading">
+
+            <p class="eyebrow">ESPACE ENSEIGNANT</p>
+
+            <div class="heading-row">
+                <div>
+                    <h1>Soumissions du TP</h1>
+                    <p class="subtitle">
+                        Classe Python A <span>·</span> TP 03 : Listes et fonctions
+                    </p>
+                </div>
+
+                <button class="btn-create" type="button">
+                    Créer un TP <span>＋</span>
+                </button>
+            </div>
+
+        </section>
+
+        <section class="filters-card">
+
+            <div class="filter-group">
+                <label for="classe">Classe</label>
+
+                <select id="classe">
+                    <option>Python A</option>
+                    <option>Python B</option>
+                    <option>JavaScript A</option>
+                </select>
+            </div>
+
+            <div class="filter-group">
+                <label for="tp">TP</label>
+
+                <select id="tp">
+                    <option>TP 03 · Listes et fonctions</option>
+                    <option>TP 02 · Conditions et boucles</option>
+                    <option>TP 01 · Variables</option>
+                </select>
+            </div>
+
+            <div class="filter-group">
+                <label for="statut">Statut</label>
+
+                <select id="statut">
+                    <option>Tous les statuts</option>
+                    <option>Prêt</option>
+                    <option>Validé</option>
+                    <option>En attente</option>
+                    <option>Échec</option>
+                </select>
+            </div>
+
+        </section>
+
+        <section class="submissions-card">
+
+            <div class="table-heading">
+                <h2>Toutes les soumissions</h2>
+                <span class="count-pill">6 soumissions</span>
+            </div>
+
+            <div class="table-wrapper">
+                <table>
+
+                    <thead>
+                        <tr>
+                            <th>Étudiant</th>
+                            <th>Tests</th>
+                            <th>Questions</th>
+                            <th>Défi</th>
+                            <th>Note</th>
+                            <th>Alerte</th>
+                            <th>Statut</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        <tr>
+                            <td class="student-name">Camille Bernard</td>
+                            <td>8 / 10</td>
+                            <td>2 / 3</td>
+                            <td>2 / 2</td>
+                            <td class="grade">16 / 20</td>
+                            <td>
+                                <span class="badge warning">⚠ À vérifier</span>
+                            </td>
+                            <td>
+                                <span class="badge ready">Prêt</span>
+                            </td>
+                            <td>
+                                <a href="#" class="report-link">Voir le rapport →</a>
+                            </td>
+                        </tr>
+
+                        <tr>
+                            <td class="student-name">Inès Laurent</td>
+                            <td>10 / 10</td>
+                            <td>3 / 3</td>
+                            <td>2 / 2</td>
+                            <td class="grade">20 / 20</td>
+                            <td class="dash">—</td>
+                            <td>
+                                <span class="badge validated">Validé</span>
+                            </td>
+                            <td>
+                                <a href="#" class="report-link">Voir le rapport →</a>
+                            </td>
+                        </tr>
+
+                        <tr>
+                            <td class="student-name">Hugo Petit</td>
+                            <td>9 / 10</td>
+                            <td>3 / 3</td>
+                            <td>2 / 2</td>
+                            <td class="grade">19 / 20</td>
+                            <td class="dash">—</td>
+                            <td>
+                                <span class="badge ready">Prêt</span>
+                            </td>
+                            <td>
+                                <a href="#" class="report-link">Voir le rapport →</a>
+                            </td>
+                        </tr>
+
+                        <tr>
+                            <td class="student-name">Sarah Moreau</td>
+                            <td>—</td>
+                            <td>—</td>
+                            <td>—</td>
+                            <td class="grade">—</td>
+                            <td class="dash">—</td>
+                            <td>
+                                <span class="badge pending">En attente</span>
+                            </td>
+                            <td>
+                                <a href="#" class="report-link inactive">Voir le rapport</a>
+                            </td>
+                        </tr>
+
+                        <tr>
+                            <td class="student-name">Nolan Dubois</td>
+                            <td>—</td>
+                            <td>—</td>
+                            <td>—</td>
+                            <td class="grade">—</td>
+                            <td class="dash">—</td>
+                            <td>
+                                <span class="badge failed">Échec</span>
+                            </td>
+                            <td>
+                                <a href="#" class="report-link inactive">Voir le rapport</a>
+                            </td>
+                        </tr>
+
+                        <tr>
+                            <td class="student-name">Lina Robert</td>
+                            <td>7 / 10</td>
+                            <td>2 / 3</td>
+                            <td>2 / 2</td>
+                            <td class="grade">15 / 20</td>
+                            <td class="dash">—</td>
+                            <td>
+                                <span class="badge validated">Validé</span>
+                            </td>
+                            <td>
+                                <a href="#" class="report-link">Voir le rapport →</a>
+                            </td>
+                        </tr>
+
+                    </tbody>
+                </table>
+            </div>
+
+        </section>
+
+    </main>
+
+    <footer class="footer">
+
+        <div>
+            <span>CodeCheck</span>
+            <span class="slash">/</span>
+            <span>Espace enseignant</span>
+        </div>
+
+        <p>Évaluation de la compréhension du code</p>
+
+    </footer>
+
+</body>
+</html>

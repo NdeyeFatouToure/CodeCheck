@@ -1,0 +1,139 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CodeCheck - Défi de modification</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="defi_modif.css">
+</head>
+<body>
+
+    <header class="topbar">
+        <div class="topbar-inner">
+            <a href="#" class="brand">
+                <span class="brand-icon">‹›</span>
+                <span>CodeCheck</span>
+            </a>
+
+            <a href="#" class="nav-tp">Mon TP</a>
+
+            <span class="student-pill">Étudiant</span>
+        </div>
+    </header>
+
+    <main class="container">
+
+        <section class="page-heading">
+            <p class="eyebrow">MISE EN PRATIQUE</p>
+
+            <h1>Défi de modification</h1>
+
+            <p class="subtitle">
+                Appliquez une évolution ciblée à la fonction de votre dépôt.
+            </p>
+        </section>
+
+        <div class="challenge-layout">
+
+            <section class="instruction-card">
+
+                <p class="section-label">CONSIGNE</p>
+
+                <h2>Défi : gérer le cas d'une liste vide</h2>
+
+                <p class="instruction-text">
+                    Modifiez la fonction moyenne pour qu’elle renvoie 0
+                    lorsque la liste est vide. Le résultat ne doit pas
+                    changer pour les listes non vides.
+                </p>
+
+                <div class="examples">
+
+                    <p class="examples-title">EXEMPLES ATTENDUS</p>
+
+                    <p><code>moyenne([]) → 0</code></p>
+
+                    <p><code>moyenne([2, 4]) → 3.0</code></p>
+
+                </div>
+
+            </section>
+
+            <section class="editor">
+
+                <div class="editor-header">
+                    <span>calculs.py</span>
+                    <span>Python</span>
+                </div>
+
+                <div class="editor-content">
+
+                    <div class="editor-line">
+                        <span class="line-number">1</span>
+                        <code><span class="keyword">def</span> <span class="function">moyenne</span>(valeurs):</code>
+                    </div>
+
+                    <div class="editor-line active-line">
+                        <span class="line-number">2</span>
+                        <code>    <span class="comment"># À faire : gérer la liste vide</span></code>
+                    </div>
+
+                    <div class="editor-line">
+                        <span class="line-number">3</span>
+                        <code>    <span class="keyword">return</span> <span class="function">sum</span>(valeurs) / <span class="function">len</span>(valeurs)</code>
+                    </div>
+
+                    <div class="editor-line">
+                        <span class="line-number">4</span>
+                        <code></code>
+                    </div>
+
+                    <div class="editor-line">
+                        <span class="line-number">5</span>
+                        <code><span class="comment"># Ne modifiez pas la signature de la fonction.</span></code>
+                    </div>
+
+                    <div class="editor-line">
+                        <span class="line-number">6</span>
+                        <code></code>
+                    </div>
+
+                </div>
+
+            </section>
+
+        </div>
+
+        <div class="submission-row">
+
+            <p>Votre modification est évaluée sur des tests dédiés.</p>
+
+            <button type="button" class="submit-button">
+                Soumettre ma modification <span>→</span>
+            </button>
+
+        </div>
+
+        <div class="result-message">
+            <strong>Résultat :</strong> en attente de votre modification
+        </div>
+
+    </main>
+
+    <footer class="footer">
+
+        <div>
+            <span>CodeCheck</span>
+            <span class="slash">/</span>
+            <span>Espace étudiant</span>
+        </div>
+
+        <p>Évaluation de la compréhension du code</p>
+
+    </footer>
+
+</body>
+</html>

@@ -1,0 +1,288 @@
+
+.defi-page {
+  min-height: 100vh;
+  padding: 48px 20px;
+  background: #f5f7fb;
+  color: #1e293b;
+}
+
+.defi-conteneur {
+  width: 100%;
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+.defi-etiquette {
+  color: #2563eb;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+}
+
+.defi-page h1 {
+  margin: 12px 0;
+  font-size: 34px;
+}
+
+.defi-introduction {
+  color: #64748b;
+  line-height: 1.7;
+}
+
+.defi-carte,
+.defi-editeur {
+  margin-top: 26px;
+  padding: 26px;
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+}
+
+.defi-carte-entete {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.defi-badge,
+.defi-difficulte {
+  padding: 7px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.defi-badge {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.defi-difficulte {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.defi-carte h2 {
+  margin: 22px 0 12px;
+  font-size: 23px;
+}
+
+.defi-carte p {
+  color: #475569;
+  line-height: 1.7;
+}
+
+.defi-carte code,
+.defi-conseil code {
+  padding: 3px 6px;
+  border-radius: 4px;
+  background: #f1f5f9;
+  color: #1d4ed8;
+  font-family: Consolas, monospace;
+}
+
+.defi-carte h3 {
+  margin-top: 24px;
+  font-size: 16px;
+}
+
+.defi-exemples {
+  padding: 8px 16px;
+  border-radius: 8px;
+  background: #f8fafc;
+}
+
+.defi-exemples p {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.defi-exemples p:last-child {
+  border-bottom: none;
+}
+
+.defi-exemples span {
+  color: #15803d;
+  font-weight: 700;
+}
+
+.defi-conseil {
+  margin-bottom: 0;
+  font-size: 14px;
+}
+
+.defi-editeur-entete {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin: -26px -26px 24px;
+  padding: 16px 20px;
+  border-bottom: 1px solid #e2e8f0;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.defi-point {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 5px;
+  border-radius: 50%;
+}
+
+.defi-point-rouge {
+  background: #ef4444;
+}
+
+.defi-point-jaune {
+  background: #f59e0b;
+}
+
+.defi-point-vert {
+  background: #22c55e;
+}
+
+.defi-editeur label {
+  display: block;
+  margin-bottom: 10px;
+  font-weight: 700;
+}
+
+.defi-zone-code {
+  display: block;
+  width: 100%;
+  min-height: 260px;
+  padding: 18px;
+  box-sizing: border-box;
+  resize: vertical;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  outline: none;
+  background: #0f172a;
+  color: #e2e8f0;
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 14px;
+  line-height: 1.8;
+  tab-size: 2;
+}
+
+.defi-zone-code:focus {
+  border-color: #60a5fa;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.defi-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.defi-bouton-principal,
+.defi-bouton-secondaire {
+  padding: 12px 18px;
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.defi-bouton-principal {
+  border: none;
+  background: #2563eb;
+  color: white;
+}
+
+.defi-bouton-principal:hover {
+  background: #1d4ed8;
+}
+
+.defi-bouton-secondaire {
+  border: 1px solid #cbd5e1;
+  background: white;
+  color: #334155;
+}
+
+.defi-resultat {
+  margin-top: 20px;
+  padding: 18px;
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+  background: #eff6ff;
+}
+
+.defi-resultat h3 {
+  margin-top: 0;
+  color: #1d4ed8;
+}
+
+.defi-resultat p {
+  margin-bottom: 0;
+  color: #334155;
+  line-height: 1.6;
+}
+
+.defi-navigation {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 28px;
+}
+
+.defi-navigation a,
+.defi-retour {
+  color: #2563eb;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.defi-navigation a:hover,
+.defi-retour:hover {
+  text-decoration: underline;
+}
+
+.defi-retour {
+  display: inline-block;
+  margin-top: 24px;
+  color: #475569;
+}
+
+@media (max-width: 600px) {
+  .defi-page {
+    padding: 28px 14px;
+  }
+
+  .defi-page h1 {
+    font-size: 27px;
+  }
+
+  .defi-carte,
+  .defi-editeur {
+    padding: 18px;
+  }
+
+  .defi-editeur-entete {
+    margin: -18px -18px 20px;
+    padding: 14px;
+  }
+
+  .defi-zone-code {
+    min-height: 220px;
+    padding: 12px;
+    font-size: 13px;
+  }
+
+  .defi-actions {
+    flex-direction: column-reverse;
+  }
+
+  .defi-actions button {
+    width: 100%;
+  }
+}

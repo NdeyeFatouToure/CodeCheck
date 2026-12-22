@@ -1,0 +1,293 @@
+
+.enseignant-page {
+  min-height: 100vh;
+  padding: 45px 20px;
+  background: #f5f7fb;
+  color: #172033;
+}
+
+.enseignant-conteneur {
+  max-width: 1100px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.enseignant-etiquette {
+  color: #4f46e5;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1.4px;
+}
+
+.enseignant-page h1 {
+  margin: 12px 0;
+  font-size: 34px;
+}
+
+.enseignant-introduction {
+  max-width: 680px;
+  margin-bottom: 30px;
+  color: #64748b;
+  line-height: 1.7;
+}
+
+.enseignant-bienvenue {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 30px;
+  margin-bottom: 25px;
+  border-radius: 16px;
+  background: #eef2ff;
+}
+
+.enseignant-bienvenue h2 {
+  margin: 0 0 10px;
+  font-size: 22px;
+}
+
+.enseignant-bienvenue p {
+  max-width: 650px;
+  margin: 0;
+  color: #475569;
+  line-height: 1.7;
+}
+
+.enseignant-illustration {
+  font-size: 52px;
+}
+
+.enseignant-statistiques {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  margin-bottom: 28px;
+}
+
+.enseignant-statistique {
+  padding: 22px;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  background: white;
+}
+
+.enseignant-stat-icone {
+  font-size: 24px;
+}
+
+.enseignant-stat-label {
+  margin: 14px 0 8px;
+  color: #64748b;
+  font-size: 14px;
+}
+
+.enseignant-statistique h2 {
+  margin: 0 0 8px;
+  color: #4f46e5;
+  font-size: 30px;
+}
+
+.enseignant-statistique > span:last-child {
+  color: #94a3b8;
+  font-size: 12px;
+}
+
+.enseignant-soumissions,
+.enseignant-actions {
+  padding: 25px;
+  margin-bottom: 25px;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  background: white;
+}
+
+.enseignant-section-entete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  margin-bottom: 22px;
+}
+
+.enseignant-section-entete h2,
+.enseignant-actions > h2 {
+  margin: 0 0 8px;
+  font-size: 21px;
+}
+
+.enseignant-section-entete p {
+  margin: 0;
+  color: #64748b;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.enseignant-badge {
+  padding: 7px 12px;
+  border-radius: 20px;
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.enseignant-table-conteneur {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.enseignant-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.enseignant-table th {
+  padding: 14px;
+  border-bottom: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 13px;
+}
+
+.enseignant-table-vide {
+  padding: 35px 15px;
+  text-align: center;
+}
+
+.enseignant-table-vide span {
+  display: block;
+  margin-bottom: 12px;
+  font-size: 30px;
+}
+
+.enseignant-table-vide strong {
+  display: block;
+  color: #334155;
+  font-size: 14px;
+}
+
+.enseignant-table-vide p {
+  color: #64748b;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.enseignant-actions-grille {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 15px;
+  margin-top: 20px;
+}
+
+.enseignant-action {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 18px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 0.2s, transform 0.2s;
+}
+
+.enseignant-action:hover {
+  transform: translateY(-2px);
+  border-color: #818cf8;
+}
+
+.enseignant-action-icone {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: #eef2ff;
+  color: #4f46e5;
+  font-size: 23px;
+}
+
+.enseignant-action div {
+  flex: 1;
+}
+
+.enseignant-action h3 {
+  margin: 2px 0 8px;
+  font-size: 14px;
+}
+
+.enseignant-action p {
+  margin: 0;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.enseignant-fleche {
+  color: #64748b;
+}
+
+.enseignant-retour {
+  margin-top: 25px;
+}
+
+.enseignant-retour a {
+  color: #4f46e5;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.enseignant-retour a:hover {
+  text-decoration: underline;
+}
+
+.enseignant-note {
+  margin-top: 20px;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+@media (max-width: 800px) {
+  .enseignant-statistiques {
+    grid-template-columns: 1fr;
+  }
+
+  .enseignant-actions-grille {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 500px) {
+  .enseignant-page {
+    padding: 30px 14px;
+  }
+
+  .enseignant-page h1 {
+    font-size: 28px;
+  }
+
+  .enseignant-bienvenue {
+    padding: 22px;
+  }
+
+  .enseignant-illustration {
+    font-size: 36px;
+  }
+
+  .enseignant-soumissions,
+  .enseignant-actions {
+    padding: 18px;
+  }
+
+  .enseignant-section-entete {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

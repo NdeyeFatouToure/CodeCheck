@@ -1,0 +1,126 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CodeCheck - Questions</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="question.css">
+</head>
+<body>
+
+    <header class="topbar">
+        <div class="topbar-inner">
+            <a href="#" class="brand">
+                <span class="brand-icon">‹›</span>
+                <span>CodeCheck</span>
+            </a>
+
+            <a href="#" class="nav-tp">Mon TP</a>
+
+            <span class="student-pill">Étudiant</span>
+        </div>
+    </header>
+
+    <main class="container">
+
+        <section class="page-heading">
+            <p class="eyebrow">VÉRIFICATION DE LA COMPRÉHENSION</p>
+
+            <h1>3 questions sur votre code</h1>
+
+            <p class="subtitle">
+                Appuyez-vous sur votre code pour choisir une réponse par question.
+            </p>
+        </section>
+
+        <div class="question-progress">
+            <div class="progress-labels">
+                <span>Question 1 sur 3</span>
+                <span>1 / 3</span>
+            </div>
+
+            <div class="progress-track">
+                <div class="progress-fill"></div>
+            </div>
+        </div>
+
+        <section class="question-card">
+
+            <div class="code-block">
+
+                <div class="code-header">
+                    <span>calculs.py</span>
+                    <span>moyenne()</span>
+                </div>
+
+                <div class="code-content">
+                    <div class="code-line">
+                        <span class="line-number">1</span>
+                        <code><span class="keyword">def</span> <span class="function">moyenne</span>(valeurs):</code>
+                    </div>
+
+                    <div class="code-line">
+                        <span class="line-number">2</span>
+                        <code>    <span class="keyword">return</span> <span class="function">sum</span>(valeurs) / <span class="function">len</span>(valeurs)</code>
+                    </div>
+                </div>
+
+            </div>
+
+            <h2>Que renvoie moyenne([]) ?</h2>
+
+            <form id="questionForm">
+
+                <label class="answer-option">
+                    <input type="radio" name="reponse" value="0">
+                    <span>0</span>
+                </label>
+
+                <label class="answer-option">
+                    <input type="radio" name="reponse" value="None">
+                    <span>None</span>
+                </label>
+
+                <label class="answer-option">
+                    <input type="radio" name="reponse" value="erreur">
+                    <span>Une erreur ZeroDivisionError</span>
+                </label>
+
+                <label class="answer-option">
+                    <input type="radio" name="reponse" value="liste">
+                    <span>Une liste vide</span>
+                </label>
+
+            </form>
+
+        </section>
+
+        <div class="navigation">
+
+            <button class="btn-previous" type="button">
+                Précédent
+            </button>
+
+            <button class="btn-next" type="button">
+                Suivant <span>→</span>
+            </button>
+
+        </div>
+
+    </main>
+
+    <footer class="footer">
+        <div>
+            <span>CodeCheck</span>
+            <span class="slash">/</span>
+            <span>Espace étudiant</span>
+        </div>
+
+        <p>Évaluation de la compréhension du code</p>
+    </footer>
+
+</body>
+</html>

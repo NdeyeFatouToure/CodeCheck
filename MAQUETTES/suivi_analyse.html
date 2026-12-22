@@ -1,0 +1,153 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CodeCheck - Suivi de l’analyse</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="suivi_analyse.css">
+</head>
+<body>
+
+    <header class="topbar">
+        <div class="topbar-inner">
+            <a href="#" class="brand">
+                <span class="brand-icon">‹›</span>
+                <span>CodeCheck</span>
+            </a>
+
+            <a href="#" class="nav-tp">Mon TP</a>
+
+            <span class="student-pill">Étudiant</span>
+        </div>
+    </header>
+
+    <main class="container">
+
+        <section class="page-heading">
+            <p class="eyebrow">SUIVI DU TP 03</p>
+            <h1>Suivi de l’analyse</h1>
+            <p class="subtitle">
+                Listes et fonctions <span>·</span> Soumission de Camille Bernard
+            </p>
+        </section>
+
+        <section class="card progress-card">
+
+            <div class="card-heading">
+                <h2>Progression</h2>
+                <span class="status-pill">Analyse en cours</span>
+            </div>
+
+            <div class="progress-steps">
+
+                <div class="step completed">
+                    <div class="step-circle">✓</div>
+                    <span>En attente</span>
+                </div>
+
+                <div class="connector done"></div>
+
+                <div class="step completed">
+                    <div class="step-circle">✓</div>
+                    <span>Tests</span>
+                </div>
+
+                <div class="connector done"></div>
+
+                <div class="step active">
+                    <div class="step-circle">
+                        <span class="spinner"></span>
+                    </div>
+                    <span>Analyse</span>
+                </div>
+
+                <div class="connector"></div>
+
+                <div class="step">
+                    <div class="step-circle">4</div>
+                    <span>Préparation</span>
+                </div>
+
+                <div class="connector"></div>
+
+                <div class="step">
+                    <div class="step-circle">5</div>
+                    <span>Questions prêtes</span>
+                </div>
+
+            </div>
+        </section>
+
+        <div class="content-grid">
+
+            <section class="card results-card">
+
+                <div class="results-heading">
+                    <div>
+                        <h2>Résultats des tests</h2>
+                        <p>Tests publics : 8 / 10 réussis</p>
+                    </div>
+
+                    <span class="score-pill">80 %</span>
+                </div>
+
+                <div class="progress-track">
+                    <div class="progress-fill"></div>
+                </div>
+
+                <div class="test-row success">
+                    <span class="test-symbol">✓</span>
+                    <span class="test-name">Liste d’entiers</span>
+                    <strong>Réussi</strong>
+                </div>
+
+                <div class="test-row failure">
+                    <span class="test-symbol">!</span>
+                    <span class="test-name">Liste vide</span>
+                    <strong>Échec</strong>
+                </div>
+
+                <div class="test-row failure">
+                    <span class="test-symbol">!</span>
+                    <span class="test-name">Valeur non numérique</span>
+                    <strong>Échec</strong>
+                </div>
+
+            </section>
+
+            <aside class="card submission-card">
+
+                <h2>Soumission</h2>
+
+                <p class="small-label">DÉPÔT GITHUB</p>
+
+                <p class="repo-name">
+                    camille-bernard/tp03-python
+                </p>
+
+                <div class="update-info">
+                    <span class="clock-icon">◷</span>
+                    <span>Mise à jour automatique toutes les 1,5 s</span>
+                </div>
+
+            </aside>
+
+        </div>
+
+    </main>
+
+    <footer class="footer">
+        <div>
+            <span>CodeCheck</span>
+            <span class="slash">/</span>
+            <span>Espace étudiant</span>
+        </div>
+
+        <p>Évaluation de la compréhension du code</p>
+    </footer>
+
+</body>
+</html>
