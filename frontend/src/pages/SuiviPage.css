@@ -2,8 +2,8 @@
 .suivi-page {
   min-height: 100vh;
   padding: 48px 20px;
-  background: #f5f7fb;
-  color: #1e293b;
+  background: linear-gradient(135deg, #050b1a, #0a1530, #0d1b3a);
+  color: #f1f5ff;
 }
 
 .suivi-conteneur {
@@ -13,7 +13,7 @@
 }
 
 .suivi-etiquette {
-  color: #2563eb;
+  color: #60a5fa;
   font-size: 13px;
   font-weight: 700;
   letter-spacing: 2px;
@@ -22,10 +22,11 @@
 .suivi-page h1 {
   margin: 12px 0;
   font-size: 34px;
+  color: #f1f5ff;
 }
 
 .suivi-introduction {
-  color: #64748b;
+  color: #a7b7d4;
   line-height: 1.6;
 }
 
@@ -35,9 +36,11 @@
   gap: 16px;
   margin-top: 32px;
   padding: 24px;
-  background: white;
-  border: 1px solid #e2e8f0;
+  background: rgba(15, 32, 66, 0.68);
+  border: 1px solid rgba(130, 170, 255, 0.2);
   border-radius: 14px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.15);
+  backdrop-filter: blur(12px);
 }
 
 .suivi-statut-icone {
@@ -47,9 +50,10 @@
   width: 48px;
   height: 48px;
   flex-shrink: 0;
+  border: 1px solid rgba(96, 165, 250, 0.2);
   border-radius: 12px;
-  background: #dbeafe;
-  color: #2563eb;
+  background: rgba(38, 132, 255, 0.15);
+  color: #60a5fa;
   font-size: 28px;
 }
 
@@ -57,12 +61,13 @@
 .suivi-progression h2,
 .suivi-etapes h2 {
   margin-top: 0;
+  color: #f1f5ff;
 }
 
 .suivi-statut p,
 .suivi-etape p {
   margin-bottom: 0;
-  color: #64748b;
+  color: #a7b7d4;
   line-height: 1.5;
 }
 
@@ -70,9 +75,10 @@
 .suivi-etape-badge {
   margin-left: auto;
   padding: 7px 10px;
+  border: 1px solid rgba(96, 165, 250, 0.2);
   border-radius: 20px;
-  background: #dbeafe;
-  color: #1d4ed8;
+  background: rgba(38, 132, 255, 0.14);
+  color: #93c5fd;
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
@@ -82,9 +88,11 @@
 .suivi-etapes {
   margin-top: 24px;
   padding: 24px;
-  background: white;
-  border: 1px solid #e2e8f0;
+  background: rgba(15, 32, 66, 0.68);
+  border: 1px solid rgba(130, 170, 255, 0.2);
   border-radius: 14px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.12);
+  backdrop-filter: blur(12px);
 }
 
 .suivi-progression-titre {
@@ -95,7 +103,7 @@
 }
 
 .suivi-progression-titre span {
-  color: #64748b;
+  color: #a7b7d4;
   font-size: 14px;
 }
 
@@ -103,14 +111,15 @@
   height: 9px;
   overflow: hidden;
   border-radius: 20px;
-  background: #e2e8f0;
+  background: rgba(130, 170, 255, 0.15);
 }
 
 .suivi-barre-remplie {
   width: 50%;
   height: 100%;
   border-radius: 20px;
-  background: #2563eb;
+  background: linear-gradient(90deg, #2563eb, #60a5fa);
+  box-shadow: 0 0 12px rgba(96, 165, 250, 0.35);
 }
 
 .suivi-etape {
@@ -118,7 +127,7 @@
   align-items: center;
   gap: 16px;
   padding: 20px 0;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid rgba(130, 170, 255, 0.15);
 }
 
 .suivi-etape:last-child {
@@ -132,20 +141,23 @@
   width: 38px;
   height: 38px;
   flex-shrink: 0;
+  border: 1px solid rgba(130, 170, 255, 0.2);
   border-radius: 50%;
-  background: #f1f5f9;
-  color: #64748b;
+  background: rgba(130, 170, 255, 0.08);
+  color: #a7b7d4;
   font-weight: 700;
 }
 
 .suivi-numero.termine {
-  background: #dcfce7;
-  color: #15803d;
+  border-color: rgba(74, 222, 128, 0.25);
+  background: rgba(34, 197, 94, 0.13);
+  color: #86efac;
 }
 
 .suivi-numero.en_cours {
-  background: #dbeafe;
-  color: #1d4ed8;
+  border-color: rgba(96, 165, 250, 0.3);
+  background: rgba(38, 132, 255, 0.16);
+  color: #93c5fd;
 }
 
 .suivi-etape-contenu {
@@ -154,17 +166,20 @@
 
 .suivi-etape h3 {
   margin: 0 0 6px;
+  color: #e2eaff;
   font-size: 16px;
 }
 
 .suivi-etape-badge.termine {
-  background: #dcfce7;
-  color: #15803d;
+  border-color: rgba(74, 222, 128, 0.2);
+  background: rgba(34, 197, 94, 0.12);
+  color: #86efac;
 }
 
 .suivi-etape-badge.en_attente {
-  background: #f1f5f9;
-  color: #64748b;
+  border-color: rgba(130, 170, 255, 0.15);
+  background: rgba(130, 170, 255, 0.07);
+  color: #a7b7d4;
 }
 
 .suivi-actions {
@@ -179,33 +194,39 @@
 .suivi-bouton-secondaire {
   display: inline-block;
   padding: 12px 18px;
-  border-radius: 8px;
+  border: 1px solid transparent;
+  border-radius: 9px;
   text-decoration: none;
   font-weight: 600;
+  transition: background 0.2s, border-color 0.2s, transform 0.2s;
 }
 
 .suivi-bouton-principal {
-  background: #2563eb;
+  border-color: #3b82f6;
+  background: linear-gradient(135deg, #2563eb, #1d4ed8);
   color: white;
+  box-shadow: 0 5px 18px rgba(37, 99, 235, 0.2);
 }
 
 .suivi-bouton-principal:hover {
-  background: #1d4ed8;
+  background: linear-gradient(135deg, #3b82f6, #2563eb);
+  transform: translateY(-1px);
 }
 
 .suivi-bouton-secondaire {
-  border: 1px solid #cbd5e1;
-  background: white;
-  color: #334155;
+  border-color: rgba(130, 170, 255, 0.25);
+  background: rgba(15, 32, 66, 0.65);
+  color: #dbeafe;
 }
 
 .suivi-bouton-secondaire:hover {
-  background: #f1f5f9;
+  border-color: rgba(96, 165, 250, 0.5);
+  background: rgba(38, 132, 255, 0.12);
 }
 
 .suivi-note {
   margin-top: 24px;
-  color: #64748b;
+  color: #94a8c8;
   font-size: 13px;
   line-height: 1.6;
 }

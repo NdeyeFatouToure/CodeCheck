@@ -2,8 +2,8 @@
 .defi-page {
   min-height: 100vh;
   padding: 48px 20px;
-  background: #f5f7fb;
-  color: #1e293b;
+  background: linear-gradient(135deg, #050b1a, #0a1530, #0d1b3a);
+  color: #f1f5ff;
 }
 
 .defi-conteneur {
@@ -13,7 +13,7 @@
 }
 
 .defi-etiquette {
-  color: #2563eb;
+  color: #60a5fa;
   font-size: 13px;
   font-weight: 700;
   letter-spacing: 1.5px;
@@ -22,10 +22,11 @@
 .defi-page h1 {
   margin: 12px 0;
   font-size: 34px;
+  color: #f1f5ff;
 }
 
 .defi-introduction {
-  color: #64748b;
+  color: #a7b7d4;
   line-height: 1.7;
 }
 
@@ -33,15 +34,19 @@
 .defi-editeur {
   margin-top: 26px;
   padding: 26px;
-  background: white;
-  border: 1px solid #e2e8f0;
-  border-radius: 14px;
+  background: rgba(15, 32, 66, 0.68);
+  border: 1px solid rgba(130, 170, 255, 0.2);
+  border-radius: 16px;
+  box-shadow: 0 12px 35px rgba(0, 0, 0, 0.18);
+  backdrop-filter: blur(14px);
 }
 
 .defi-carte-entete {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
 }
 
 .defi-badge,
@@ -53,43 +58,48 @@
 }
 
 .defi-badge {
-  background: #dbeafe;
-  color: #1d4ed8;
+  background: rgba(38, 132, 255, 0.16);
+  border: 1px solid rgba(96, 165, 250, 0.25);
+  color: #93c5fd;
 }
 
 .defi-difficulte {
-  background: #dcfce7;
-  color: #15803d;
+  background: rgba(34, 197, 94, 0.12);
+  border: 1px solid rgba(74, 222, 128, 0.2);
+  color: #86efac;
 }
 
 .defi-carte h2 {
   margin: 22px 0 12px;
   font-size: 23px;
+  color: #f1f5ff;
 }
 
 .defi-carte p {
-  color: #475569;
+  color: #b8c7df;
   line-height: 1.7;
 }
 
 .defi-carte code,
 .defi-conseil code {
   padding: 3px 6px;
-  border-radius: 4px;
-  background: #f1f5f9;
-  color: #1d4ed8;
+  border-radius: 5px;
+  background: rgba(38, 132, 255, 0.14);
+  color: #93c5fd;
   font-family: Consolas, monospace;
 }
 
 .defi-carte h3 {
   margin-top: 24px;
   font-size: 16px;
+  color: #e2eaff;
 }
 
 .defi-exemples {
   padding: 8px 16px;
-  border-radius: 8px;
-  background: #f8fafc;
+  border-radius: 10px;
+  background: rgba(5, 11, 26, 0.42);
+  border: 1px solid rgba(130, 170, 255, 0.12);
 }
 
 .defi-exemples p {
@@ -97,7 +107,7 @@
   justify-content: space-between;
   gap: 12px;
   padding: 8px 0;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid rgba(130, 170, 255, 0.14);
 }
 
 .defi-exemples p:last-child {
@@ -105,24 +115,28 @@
 }
 
 .defi-exemples span {
-  color: #15803d;
+  color: #86efac;
   font-weight: 700;
 }
 
 .defi-conseil {
   margin-bottom: 0;
   font-size: 14px;
+  color: #a7b7d4;
 }
 
 .defi-editeur-entete {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
   gap: 12px;
   margin: -26px -26px 24px;
   padding: 16px 20px;
-  border-bottom: 1px solid #e2e8f0;
-  color: #64748b;
+  border-bottom: 1px solid rgba(130, 170, 255, 0.18);
+  border-radius: 16px 16px 0 0;
+  background: rgba(5, 11, 26, 0.35);
+  color: #a7b7d4;
   font-size: 13px;
 }
 
@@ -149,6 +163,7 @@
 .defi-editeur label {
   display: block;
   margin-bottom: 10px;
+  color: #e2eaff;
   font-weight: 700;
 }
 
@@ -159,20 +174,21 @@
   padding: 18px;
   box-sizing: border-box;
   resize: vertical;
-  border: 1px solid #334155;
-  border-radius: 8px;
+  border: 1px solid rgba(96, 165, 250, 0.3);
+  border-radius: 10px;
   outline: none;
-  background: #0f172a;
+  background: #050b18;
   color: #e2e8f0;
   font-family: Consolas, "Courier New", monospace;
   font-size: 14px;
   line-height: 1.8;
   tab-size: 2;
+  transition: border-color 0.2s, box-shadow 0.2s;
 }
 
 .defi-zone-code:focus {
   border-color: #60a5fa;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+  box-shadow: 0 0 0 3px rgba(38, 132, 255, 0.16);
 }
 
 .defi-actions {
@@ -186,44 +202,53 @@
 .defi-bouton-principal,
 .defi-bouton-secondaire {
   padding: 12px 18px;
-  border-radius: 8px;
+  border-radius: 9px;
   font: inherit;
   font-weight: 600;
   cursor: pointer;
+  transition: transform 0.2s, background 0.2s, box-shadow 0.2s;
 }
 
 .defi-bouton-principal {
-  border: none;
-  background: #2563eb;
+  border: 1px solid #3b82f6;
+  background: linear-gradient(135deg, #2563eb, #1d4ed8);
   color: white;
+  box-shadow: 0 5px 18px rgba(37, 99, 235, 0.2);
 }
 
 .defi-bouton-principal:hover {
-  background: #1d4ed8;
+  background: linear-gradient(135deg, #3b82f6, #2563eb);
+  box-shadow: 0 7px 22px rgba(37, 99, 235, 0.32);
+  transform: translateY(-1px);
 }
 
 .defi-bouton-secondaire {
-  border: 1px solid #cbd5e1;
-  background: white;
-  color: #334155;
+  border: 1px solid rgba(130, 170, 255, 0.25);
+  background: rgba(15, 32, 66, 0.6);
+  color: #dbeafe;
+}
+
+.defi-bouton-secondaire:hover {
+  background: rgba(38, 132, 255, 0.14);
+  border-color: rgba(96, 165, 250, 0.5);
 }
 
 .defi-resultat {
   margin-top: 20px;
   padding: 18px;
-  border: 1px solid #bfdbfe;
-  border-radius: 8px;
-  background: #eff6ff;
+  border: 1px solid rgba(96, 165, 250, 0.3);
+  border-radius: 10px;
+  background: rgba(38, 132, 255, 0.1);
 }
 
 .defi-resultat h3 {
   margin-top: 0;
-  color: #1d4ed8;
+  color: #93c5fd;
 }
 
 .defi-resultat p {
   margin-bottom: 0;
-  color: #334155;
+  color: #cbd8ee;
   line-height: 1.6;
 }
 
@@ -237,20 +262,22 @@
 
 .defi-navigation a,
 .defi-retour {
-  color: #2563eb;
+  color: #60a5fa;
   text-decoration: none;
   font-weight: 600;
+  transition: color 0.2s;
 }
 
 .defi-navigation a:hover,
 .defi-retour:hover {
+  color: #93c5fd;
   text-decoration: underline;
 }
 
 .defi-retour {
   display: inline-block;
   margin-top: 24px;
-  color: #475569;
+  color: #a7b7d4;
 }
 
 @media (max-width: 600px) {

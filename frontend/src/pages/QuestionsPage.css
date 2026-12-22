@@ -2,8 +2,8 @@
 .questions-page {
   min-height: 100vh;
   padding: 48px 20px;
-  background: #f5f7fb;
-  color: #1e293b;
+  background: linear-gradient(135deg, #050b1a, #0a1530, #0d1b3a);
+  color: #f1f5ff;
 }
 
 .questions-conteneur {
@@ -12,7 +12,7 @@
 }
 
 .questions-etiquette {
-  color: #2563eb;
+  color: #60a5fa;
   font-size: 13px;
   font-weight: 700;
   letter-spacing: 1.5px;
@@ -21,10 +21,11 @@
 .questions-page h1 {
   margin: 12px 0;
   font-size: 34px;
+  color: #f1f5ff;
 }
 
 .questions-introduction {
-  color: #64748b;
+  color: #a7b7d4;
   line-height: 1.7;
 }
 
@@ -35,8 +36,9 @@
 .questions-progression-texte {
   display: flex;
   justify-content: space-between;
+  gap: 12px;
   margin-bottom: 10px;
-  color: #475569;
+  color: #cbd8ee;
   font-size: 14px;
   font-weight: 600;
 }
@@ -45,49 +47,54 @@
   height: 8px;
   overflow: hidden;
   border-radius: 20px;
-  background: #e2e8f0;
+  background: rgba(130, 170, 255, 0.15);
 }
 
 .questions-barre-remplie {
   height: 100%;
   border-radius: 20px;
-  background: #2563eb;
+  background: linear-gradient(90deg, #2563eb, #60a5fa);
+  box-shadow: 0 0 12px rgba(96, 165, 250, 0.4);
   transition: width 0.2s ease;
 }
 
 .questions-carte {
   padding: 30px;
-  background: white;
-  border: 1px solid #e2e8f0;
+  background: rgba(15, 32, 66, 0.68);
+  border: 1px solid rgba(130, 170, 255, 0.2);
   border-radius: 16px;
-  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+  box-shadow: 0 12px 35px rgba(0, 0, 0, 0.18);
+  backdrop-filter: blur(14px);
 }
 
 .questions-numero {
   display: inline-block;
   padding: 7px 12px;
+  border: 1px solid rgba(96, 165, 250, 0.25);
   border-radius: 20px;
-  background: #dbeafe;
-  color: #1d4ed8;
+  background: rgba(38, 132, 255, 0.15);
+  color: #93c5fd;
   font-size: 13px;
   font-weight: 700;
 }
 
 .questions-carte h2 {
   margin: 20px 0 10px;
+  color: #f1f5ff;
   font-size: 23px;
   line-height: 1.4;
 }
 
 .questions-aide {
   margin-bottom: 24px;
-  color: #64748b;
+  color: #a7b7d4;
   line-height: 1.6;
 }
 
 .questions-carte label {
   display: block;
   margin-bottom: 10px;
+  color: #e2eaff;
   font-weight: 600;
 }
 
@@ -96,25 +103,30 @@
   width: 100%;
   min-height: 160px;
   padding: 14px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid rgba(130, 170, 255, 0.25);
   border-radius: 9px;
   outline: none;
-  background: #fff;
-  color: #1e293b;
+  background: rgba(5, 11, 26, 0.65);
+  color: #f1f5ff;
   font: inherit;
   line-height: 1.6;
   resize: vertical;
   box-sizing: border-box;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.questions-carte textarea::placeholder {
+  color: #7185a8;
 }
 
 .questions-carte textarea:focus {
-  border-color: #2563eb;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+  border-color: #60a5fa;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
 }
 
 .questions-compteur {
   margin: 8px 0 0;
-  color: #64748b;
+  color: #94a8c8;
   font-size: 12px;
 }
 
@@ -128,26 +140,34 @@
 .questions-bouton-principal,
 .questions-bouton-secondaire {
   padding: 12px 18px;
-  border-radius: 8px;
+  border-radius: 9px;
   font: inherit;
   font-weight: 600;
   cursor: pointer;
+  transition: background 0.2s, border-color 0.2s, transform 0.2s;
 }
 
 .questions-bouton-principal {
-  border: none;
-  background: #2563eb;
+  border: 1px solid #3b82f6;
+  background: linear-gradient(135deg, #2563eb, #1d4ed8);
   color: white;
+  box-shadow: 0 5px 18px rgba(37, 99, 235, 0.2);
 }
 
 .questions-bouton-principal:hover {
-  background: #1d4ed8;
+  background: linear-gradient(135deg, #3b82f6, #2563eb);
+  transform: translateY(-1px);
 }
 
 .questions-bouton-secondaire {
-  border: 1px solid #cbd5e1;
-  background: white;
-  color: #334155;
+  border: 1px solid rgba(130, 170, 255, 0.25);
+  background: rgba(15, 32, 66, 0.65);
+  color: #dbeafe;
+}
+
+.questions-bouton-secondaire:hover:not(:disabled) {
+  border-color: #60a5fa;
+  background: rgba(38, 132, 255, 0.12);
 }
 
 .questions-bouton-secondaire:disabled {
@@ -166,9 +186,10 @@
   width: 56px;
   height: 56px;
   margin: 0 auto 18px;
+  border: 1px solid rgba(74, 222, 128, 0.25);
   border-radius: 50%;
-  background: #dcfce7;
-  color: #15803d;
+  background: rgba(34, 197, 94, 0.13);
+  color: #86efac;
   font-size: 28px;
 }
 
@@ -179,11 +200,11 @@
 
 .questions-resume-item {
   padding: 16px 0;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid rgba(130, 170, 255, 0.16);
 }
 
 .questions-resume-item p {
-  color: #475569;
+  color: #b8c7df;
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
@@ -191,7 +212,7 @@
 .questions-lien-defi {
   display: block;
   margin-top: 20px;
-  color: #2563eb;
+  color: #60a5fa;
   text-decoration: none;
   font-weight: 600;
 }
@@ -199,12 +220,13 @@
 .questions-retour {
   display: inline-block;
   margin-top: 24px;
-  color: #475569;
+  color: #a7b7d4;
   text-decoration: none;
 }
 
 .questions-retour:hover,
 .questions-lien-defi:hover {
+  color: #93c5fd;
   text-decoration: underline;
 }
 

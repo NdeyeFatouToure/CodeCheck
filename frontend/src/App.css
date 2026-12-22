@@ -1,53 +1,122 @@
 
+/* ==============================
+   1. COULEURS ET BASE
+============================== */
+
+:root {
+  --fond: #050b1a;
+  --fond-secondaire: #0a1530;
+  --bleu-nuit: #0d1b3a;
+  --bleu: #2684ff;
+  --bleu-clair: #60a5fa;
+  --texte: #f1f5ff;
+  --texte-secondaire: #a7b7d4;
+  --bordure: rgba(130, 170, 255, 0.18);
+  --verre: rgba(15, 32, 66, 0.62);
+}
+
 * {
   box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 body {
   margin: 0;
   font-family: Arial, sans-serif;
-  color: #172033;
-  background: #f8faff;
+  color: var(--texte);
+  background:
+    radial-gradient(
+      circle at 15% 10%,
+      rgba(37, 99, 235, 0.16),
+      transparent 35%
+    ),
+    radial-gradient(
+      circle at 85% 35%,
+      rgba(79, 70, 229, 0.12),
+      transparent 35%
+    ),
+    var(--fond);
+  min-height: 100vh;
 }
 
 .application {
   min-height: 100vh;
 }
 
+/* ==============================
+   2. EN-TÊTE ET NAVIGATION
+============================== */
+
 .entete {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 24px;
   padding: 22px 8%;
-  background: white;
-  border-bottom: 1px solid #e5eaf3;
+  background: rgba(7, 17, 39, 0.75);
+  border-bottom: 1px solid var(--bordure);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
 }
 
 .entete h2 {
   margin: 0;
-  color: #4f46e5;
+  color: var(--bleu-clair);
+  letter-spacing: -0.5px;
 }
 
 nav {
   display: flex;
-  gap: 28px;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 24px;
 }
 
 nav a {
-  color: #475569;
+  color: var(--texte-secondaire);
   text-decoration: none;
+  transition: color 0.25s ease;
 }
+
+nav a:hover {
+  color: var(--bleu-clair);
+}
+
+/* ==============================
+   3. BOUTONS
+============================== */
 
 .bouton-connexion,
 .bouton-principal {
-  background: #4f46e5;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #2684ff, #4f46e5);
   color: white;
-  border: none;
-  border-radius: 8px;
-  padding: 12px 18px;
+  border: 1px solid rgba(147, 197, 253, 0.3);
+  border-radius: 10px;
+  padding: 12px 20px;
   text-decoration: none;
+  font-weight: bold;
   cursor: pointer;
+  box-shadow: 0 5px 22px rgba(38, 132, 255, 0.2);
+  transition:
+    transform 0.25s ease,
+    box-shadow 0.25s ease;
 }
+
+.bouton-connexion:hover,
+.bouton-principal:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 28px rgba(38, 132, 255, 0.35);
+}
+
+/* ==============================
+   4. PAGE D'ACCUEIL
+============================== */
 
 .accueil {
   max-width: 1100px;
@@ -57,28 +126,40 @@ nav a {
 }
 
 .etiquette {
-  color: #4f46e5;
+  display: inline-block;
+  color: var(--bleu-clair);
   font-size: 13px;
   font-weight: bold;
   letter-spacing: 2px;
+  text-transform: uppercase;
+  background: rgba(38, 132, 255, 0.1);
+  border: 1px solid rgba(96, 165, 250, 0.2);
+  border-radius: 30px;
+  padding: 9px 15px;
 }
 
 h1 {
   font-size: 48px;
   line-height: 1.2;
   margin: 24px 0;
+  color: var(--texte);
 }
 
 h1 span {
-  color: #4f46e5;
+  color: var(--bleu-clair);
+  text-shadow: 0 0 25px rgba(38, 132, 255, 0.2);
 }
 
 .description {
   max-width: 650px;
   margin: 0 auto 30px;
-  color: #64748b;
+  color: var(--texte-secondaire);
   line-height: 1.8;
 }
+
+/* ==============================
+   5. CARTES EN VERRE
+============================== */
 
 .informations {
   display: grid;
@@ -90,55 +171,52 @@ h1 span {
 
 .informations div {
   padding: 25px;
-  background: white;
-  border: 1px solid #e5eaf3;
-  border-radius: 12px;
+  background: var(--verre);
+  border: 1px solid var(--bordure);
+  border-radius: 16px;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 12px 35px rgba(0, 0, 0, 0.16);
+  transition:
+    transform 0.25s ease,
+    border-color 0.25s ease,
+    background 0.25s ease;
+}
+
+.informations div:hover {
+  transform: translateY(-5px);
+  border-color: rgba(96, 165, 250, 0.45);
+  background: rgba(21, 43, 84, 0.75);
 }
 
 .informations strong {
-  color: #4f46e5;
+  color: var(--bleu-clair);
 }
 
 .informations p,
 .zone-soumission p {
-  color: #64748b;
-  line-height: 1.6;
+  color: var(--texte-secondaire);
+  line-height: 1.7;
 }
+
+/* ==============================
+   6. ZONE DE SOUMISSION
+============================== */
 
 .zone-soumission {
   margin-top: 70px;
   padding: 35px;
-  background: white;
-  border: 1px solid #e5eaf3;
-  border-radius: 12px;
+  background: var(--verre);
+  border: 1px solid var(--bordure);
+  border-radius: 16px;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 12px 35px rgba(0, 0, 0, 0.16);
 }
 
-footer {
-  padding: 25px;
-  text-align: center;
-  color: #64748b;
-  border-top: 1px solid #e5eaf3;
-}
-
-@media (max-width: 700px) {
-  .entete {
-    flex-wrap: wrap;
-    gap: 18px;
-  }
-
-  nav {
-    flex-wrap: wrap;
-    gap: 14px;
-  }
-
-  h1 {
-    font-size: 34px;
-  }
-
-  .informations {
-    grid-template-columns: 1fr;
-  }
-}
+/* ==============================
+   7. FORMULAIRES
+============================== */
 
 .formulaire {
   max-width: 550px;
@@ -150,34 +228,99 @@ footer {
 }
 
 .formulaire label {
+  color: var(--texte);
   font-weight: bold;
   margin-top: 10px;
 }
 
 .formulaire input {
   width: 100%;
-  padding: 13px;
-  border: 1px solid #cbd5e1;
-  border-radius: 8px;
+  padding: 13px 15px;
+  color: var(--texte);
+  background: rgba(4, 12, 29, 0.65);
+  border: 1px solid var(--bordure);
+  border-radius: 10px;
   font-size: 15px;
+  transition:
+    border-color 0.25s ease,
+    box-shadow 0.25s ease;
+}
+
+.formulaire input::placeholder {
+  color: #7184a6;
 }
 
 .formulaire input:focus {
-  outline: 2px solid #818cf8;
-  border-color: #4f46e5;
+  outline: none;
+  border-color: var(--bleu);
+  box-shadow: 0 0 0 3px rgba(38, 132, 255, 0.16);
 }
 
 .formulaire button {
   margin-top: 15px;
 }
+
+/* ==============================
+   8. SUIVI ET ANALYSE
+============================== */
+
 .suivi-analyse {
   margin-top: 25px;
   padding: 20px;
-  background: #eef2ff;
-  border-radius: 8px;
+  background: rgba(38, 132, 255, 0.09);
+  border: 1px solid var(--bordure);
+  border-radius: 12px;
   text-align: center;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 
 .suivi-analyse h3 {
-  color: #4338ca;
+  color: var(--bleu-clair);
+}
+
+/* ==============================
+   9. PIED DE PAGE
+============================== */
+
+footer {
+  padding: 25px;
+  text-align: center;
+  color: var(--texte-secondaire);
+  border-top: 1px solid var(--bordure);
+  background: rgba(5, 11, 26, 0.45);
+}
+
+/* ==============================
+   10. ADAPTATION AUX ÉCRANS
+============================== */
+
+@media (max-width: 700px) {
+  .entete {
+    flex-wrap: wrap;
+    gap: 18px;
+    padding: 20px 5%;
+  }
+
+  nav {
+    flex-wrap: wrap;
+    gap: 14px;
+  }
+
+  h1 {
+    font-size: 34px;
+  }
+
+  .accueil {
+    padding: 50px 18px;
+  }
+
+  .informations {
+    grid-template-columns: 1fr;
+    margin-top: 45px;
+  }
+
+  .zone-soumission {
+    padding: 22px;
+  }
 }
