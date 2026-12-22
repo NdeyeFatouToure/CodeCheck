@@ -2,8 +2,9 @@
 .enseignant-page {
   min-height: 100vh;
   padding: 45px 20px;
-  background: #f5f7fb;
-  color: #172033;
+  background: var(--fond);
+  color: var(--texte);
+  transition: background 0.25s, color 0.25s;
 }
 
 .enseignant-conteneur {
@@ -13,7 +14,7 @@
 }
 
 .enseignant-etiquette {
-  color: #4f46e5;
+  color: var(--bleu-clair);
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 1.4px;
@@ -22,12 +23,13 @@
 .enseignant-page h1 {
   margin: 12px 0;
   font-size: 34px;
+  color: var(--texte);
 }
 
 .enseignant-introduction {
   max-width: 680px;
   margin-bottom: 30px;
-  color: #64748b;
+  color: var(--texte-secondaire);
   line-height: 1.7;
 }
 
@@ -38,19 +40,22 @@
   gap: 24px;
   padding: 30px;
   margin-bottom: 25px;
+  border: 1px solid var(--bordure);
   border-radius: 16px;
-  background: #eef2ff;
+  background: var(--verre);
+  box-shadow: var(--ombre, 0 12px 35px rgba(0, 0, 0, 0.08));
 }
 
 .enseignant-bienvenue h2 {
   margin: 0 0 10px;
   font-size: 22px;
+  color: var(--texte);
 }
 
 .enseignant-bienvenue p {
   max-width: 650px;
   margin: 0;
-  color: #475569;
+  color: var(--texte-secondaire);
   line-height: 1.7;
 }
 
@@ -67,9 +72,17 @@
 
 .enseignant-statistique {
   padding: 22px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--bordure);
   border-radius: 14px;
-  background: white;
+  background: var(--verre);
+  box-shadow: var(--ombre, 0 8px 25px rgba(0, 0, 0, 0.06));
+  backdrop-filter: blur(12px);
+  transition: transform 0.2s, border-color 0.2s;
+}
+
+.enseignant-statistique:hover {
+  transform: translateY(-3px);
+  border-color: var(--bleu);
 }
 
 .enseignant-stat-icone {
@@ -78,18 +91,18 @@
 
 .enseignant-stat-label {
   margin: 14px 0 8px;
-  color: #64748b;
+  color: var(--texte-secondaire);
   font-size: 14px;
 }
 
 .enseignant-statistique h2 {
   margin: 0 0 8px;
-  color: #4f46e5;
+  color: var(--bleu-clair);
   font-size: 30px;
 }
 
 .enseignant-statistique > span:last-child {
-  color: #94a3b8;
+  color: var(--texte-secondaire);
   font-size: 12px;
 }
 
@@ -97,9 +110,11 @@
 .enseignant-actions {
   padding: 25px;
   margin-bottom: 25px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--bordure);
   border-radius: 16px;
-  background: white;
+  background: var(--verre);
+  box-shadow: var(--ombre, 0 12px 30px rgba(0, 0, 0, 0.06));
+  backdrop-filter: blur(12px);
 }
 
 .enseignant-section-entete {
@@ -114,20 +129,22 @@
 .enseignant-actions > h2 {
   margin: 0 0 8px;
   font-size: 21px;
+  color: var(--texte);
 }
 
 .enseignant-section-entete p {
   margin: 0;
-  color: #64748b;
+  color: var(--texte-secondaire);
   font-size: 14px;
   line-height: 1.6;
 }
 
 .enseignant-badge {
   padding: 7px 12px;
+  border: 1px solid rgba(245, 158, 11, 0.35);
   border-radius: 20px;
-  background: #fef3c7;
-  color: #92400e;
+  background: rgba(245, 158, 11, 0.12);
+  color: #d97706;
   font-size: 12px;
   font-weight: 600;
 }
@@ -135,6 +152,7 @@
 .enseignant-table-conteneur {
   width: 100%;
   overflow-x: auto;
+  border-radius: 10px;
 }
 
 .enseignant-table {
@@ -145,10 +163,16 @@
 
 .enseignant-table th {
   padding: 14px;
-  border-bottom: 1px solid #e2e8f0;
-  background: #f8fafc;
-  color: #475569;
+  border-bottom: 1px solid var(--bordure);
+  background: var(--fond-secondaire);
+  color: var(--texte);
   font-size: 13px;
+}
+
+.enseignant-table td {
+  padding: 14px;
+  border-bottom: 1px solid var(--bordure);
+  color: var(--texte);
 }
 
 .enseignant-table-vide {
@@ -164,12 +188,12 @@
 
 .enseignant-table-vide strong {
   display: block;
-  color: #334155;
+  color: var(--texte);
   font-size: 14px;
 }
 
 .enseignant-table-vide p {
-  color: #64748b;
+  color: var(--texte-secondaire);
   font-size: 13px;
   line-height: 1.6;
 }
@@ -186,16 +210,17 @@
   align-items: flex-start;
   gap: 12px;
   padding: 18px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--bordure);
   border-radius: 12px;
-  color: inherit;
+  background: var(--fond-secondaire);
+  color: var(--texte);
   text-decoration: none;
-  transition: border-color 0.2s, transform 0.2s;
+  transition: border-color 0.2s, transform 0.2s, background 0.2s;
 }
 
 .enseignant-action:hover {
   transform: translateY(-2px);
-  border-color: #818cf8;
+  border-color: var(--bleu);
 }
 
 .enseignant-action-icone {
@@ -205,9 +230,10 @@
   justify-content: center;
   width: 38px;
   height: 38px;
+  border: 1px solid var(--bordure);
   border-radius: 10px;
-  background: #eef2ff;
-  color: #4f46e5;
+  background: var(--verre);
+  color: var(--bleu-clair);
   font-size: 23px;
 }
 
@@ -217,18 +243,19 @@
 
 .enseignant-action h3 {
   margin: 2px 0 8px;
+  color: var(--texte);
   font-size: 14px;
 }
 
 .enseignant-action p {
   margin: 0;
-  color: #64748b;
+  color: var(--texte-secondaire);
   font-size: 12px;
   line-height: 1.6;
 }
 
 .enseignant-fleche {
-  color: #64748b;
+  color: var(--bleu-clair);
 }
 
 .enseignant-retour {
@@ -236,19 +263,20 @@
 }
 
 .enseignant-retour a {
-  color: #4f46e5;
+  color: var(--bleu-clair);
   font-size: 14px;
   font-weight: 600;
   text-decoration: none;
 }
 
 .enseignant-retour a:hover {
+  color: var(--bleu);
   text-decoration: underline;
 }
 
 .enseignant-note {
   margin-top: 20px;
-  color: #64748b;
+  color: var(--texte-secondaire);
   font-size: 12px;
   line-height: 1.6;
   text-align: center;

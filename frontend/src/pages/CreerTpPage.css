@@ -2,8 +2,12 @@
 .creer-tp-page {
   min-height: 100vh;
   padding: 45px 20px;
-  background: #f5f7fb;
-  color: #172033;
+  background:
+    radial-gradient(circle at 15% 10%, rgba(38, 132, 255, 0.10), transparent 35%),
+    radial-gradient(circle at 85% 45%, rgba(79, 70, 229, 0.07), transparent 35%),
+    var(--fond);
+  color: var(--texte);
+  transition: background 0.25s, color 0.25s;
 }
 
 .creer-tp-conteneur {
@@ -13,7 +17,7 @@
 }
 
 .creer-tp-etiquette {
-  color: #4f46e5;
+  color: var(--bleu-clair);
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 1.4px;
@@ -22,12 +26,13 @@
 .creer-tp-page h1 {
   margin: 12px 0;
   font-size: 34px;
+  color: var(--texte);
 }
 
 .creer-tp-introduction {
   max-width: 680px;
   margin-bottom: 28px;
-  color: #64748b;
+  color: var(--texte-secondaire);
   line-height: 1.7;
 }
 
@@ -37,9 +42,11 @@
   gap: 15px;
   padding: 18px 20px;
   margin-bottom: 24px;
-  border: 1px solid #c7d2fe;
+  border: 1px solid var(--bordure);
   border-radius: 12px;
-  background: #eef2ff;
+  background: var(--verre);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
 }
 
 .creer-tp-indication-icone {
@@ -49,45 +56,50 @@
   justify-content: center;
   width: 42px;
   height: 42px;
+  border: 1px solid var(--bordure);
   border-radius: 10px;
-  background: white;
-  color: #4f46e5;
+  background: var(--fond-secondaire);
+  color: var(--bleu-clair);
   font-size: 25px;
 }
 
 .creer-tp-indication strong {
   font-size: 14px;
+  color: var(--texte);
 }
 
 .creer-tp-indication p {
   margin: 5px 0 0;
-  color: #64748b;
+  color: var(--texte-secondaire);
   font-size: 13px;
   line-height: 1.5;
 }
 
 .creer-tp-formulaire {
   padding: 30px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--bordure);
   border-radius: 16px;
-  background: white;
-  box-shadow: 0 8px 25px rgba(15, 23, 42, 0.03);
+  background: var(--verre);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: var(--ombre, 0 15px 40px rgba(0, 0, 0, 0.08));
 }
 
 .creer-tp-section {
   padding-bottom: 28px;
   margin-bottom: 28px;
-  border-bottom: 1px solid #e9edf4;
+  border-bottom: 1px solid var(--bordure);
 }
 
 .creer-tp-section h2 {
   margin: 0 0 8px;
   font-size: 20px;
+  color: var(--texte);
 }
 
 .creer-tp-section-description {
   margin: 0 0 22px;
-  color: #64748b;
+  color: var(--texte-secondaire);
   font-size: 13px;
   line-height: 1.6;
 }
@@ -104,7 +116,7 @@
 }
 
 .creer-tp-champ label {
-  color: #334155;
+  color: var(--texte);
   font-size: 14px;
   font-weight: 600;
 }
@@ -115,11 +127,11 @@
   width: 100%;
   box-sizing: border-box;
   padding: 13px 14px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--bordure);
   border-radius: 9px;
   outline: none;
-  background: white;
-  color: #172033;
+  background: var(--champ, var(--fond-secondaire));
+  color: var(--texte);
   font: inherit;
   font-size: 14px;
   transition: border-color 0.2s, box-shadow 0.2s;
@@ -127,14 +139,20 @@
 
 .creer-tp-champ input::placeholder,
 .creer-tp-champ textarea::placeholder {
-  color: #94a3b8;
+  color: var(--texte-secondaire);
+  opacity: 0.8;
+}
+
+.creer-tp-champ select option {
+  background: var(--fond-secondaire);
+  color: var(--texte);
 }
 
 .creer-tp-champ input:focus,
 .creer-tp-champ textarea:focus,
 .creer-tp-champ select:focus {
-  border-color: #6366f1;
-  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
+  border-color: var(--bleu);
+  box-shadow: 0 0 0 3px rgba(38, 132, 255, 0.15);
 }
 
 .creer-tp-champ textarea {
@@ -145,10 +163,10 @@
 .creer-tp-message {
   padding: 14px 16px;
   margin-bottom: 20px;
-  border: 1px solid #c7d2fe;
+  border: 1px solid var(--bordure);
   border-radius: 9px;
-  background: #eef2ff;
-  color: #3730a3;
+  background: var(--fond-secondaire);
+  color: var(--texte);
   font-size: 14px;
   line-height: 1.6;
 }
@@ -167,45 +185,48 @@
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.2s;
+  transition: background 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
 .creer-tp-bouton-secondaire {
-  border: 1px solid #cbd5e1;
-  background: white;
-  color: #334155;
+  border: 1px solid var(--bordure);
+  background: var(--fond-secondaire);
+  color: var(--texte);
 }
 
 .creer-tp-bouton-secondaire:hover {
-  background: #f1f5f9;
+  border-color: var(--bleu);
 }
 
 .creer-tp-bouton-principal {
-  border: 1px solid #4f46e5;
-  background: #4f46e5;
-  color: white;
+  border: 1px solid #2684ff;
+  background: linear-gradient(135deg, #2684ff, #4f46e5);
+  color: #ffffff;
+  box-shadow: 0 5px 20px rgba(38, 132, 255, 0.2);
 }
 
 .creer-tp-bouton-principal:hover {
-  background: #4338ca;
+  transform: translateY(-2px);
+  box-shadow: 0 8px 25px rgba(38, 132, 255, 0.3);
 }
 
 .creer-tp-retour {
   display: inline-block;
   margin-top: 25px;
-  color: #4f46e5;
+  color: var(--bleu-clair);
   font-size: 14px;
   font-weight: 600;
   text-decoration: none;
 }
 
 .creer-tp-retour:hover {
+  color: var(--bleu);
   text-decoration: underline;
 }
 
 .creer-tp-note {
   margin-top: 20px;
-  color: #64748b;
+  color: var(--texte-secondaire);
   font-size: 12px;
   line-height: 1.6;
   text-align: center;

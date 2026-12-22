@@ -1,5 +1,4 @@
-
-import { useState, type ReactNode, type FormEvent } from "react";
+import { useState, useEffect, type ReactNode, type FormEvent } from "react";
 import { Routes, Route, Link, useNavigate } from "react-router-dom";
 import "./App.css";
 import { soumettreTP } from "./services/api.js";
@@ -10,8 +9,23 @@ import DefiPage from "./pages/DefiPage";
 import RapportPage from "./pages/RapportPage";
 import EnseignantPage from "./pages/EnseignantPage";
 import CreerTpPage from "./pages/CreerTpPage";
+import { Sun, Moon } from "lucide-react";
 
 function Layout({ children }: { children: ReactNode }) {
+  const [theme, setTheme] = useState<"dark" | "light">(() => {
+    const themeEnregistre = localStorage.getItem("codecheck-theme");
+    return themeEnregistre === "light" ? "light" : "dark";
+  });
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem("codecheck-theme", theme);
+  }, [theme]);
+
+  function changerTheme() {
+    setTheme((themeActuel) => (themeActuel === "dark" ? "light" : "dark"));
+  }
+
   return (
     <>
       <header className="entete">
@@ -25,6 +39,34 @@ function Layout({ children }: { children: ReactNode }) {
           <Link to="/">Accueil</Link>
           <a href="/#soumission">Soumettre un TP</a>
           <Link to="/enseignant">Enseignant</Link>
+
+          <button
+            type="button"
+            className="bouton-theme"
+            onClick={changerTheme}
+            aria-label={
+              theme === "dark"
+                ? "Activer le mode clair"
+                : "Activer le mode sombre"
+            }
+            title={
+              theme === "dark"
+                ? "Activer le mode clair"
+                : "Activer le mode sombre"
+            }
+          >
+            {theme === "dark" ? (
+              <>
+                <Sun size={18} strokeWidth={1.8} />
+                
+              </>
+            ) : (
+              <>
+                <Moon size={18} strokeWidth={1.8} />
+                
+              </>
+            )}
+          </button>
         </nav>
       </header>
 
@@ -61,7 +103,7 @@ function AccueilPage() {
     } catch (erreur) {
       console.error(erreur);
       setErreur(
-        "Impossible de contacter le serveur. Vérifiez que le backend est démarré."
+        "Impossible de contacter le serveur. Vérifiez que le backend est démarré.",
       );
     } finally {
       setChargement(false);
@@ -71,9 +113,7 @@ function AccueilPage() {
   return (
     <div className="application">
       <main id="accueil" className="accueil">
-        <p className="etiquette">
-          ASSISTANT INTELLIGENT POUR L'APPRENTISSAGE
-        </p>
+        <p className="etiquette">ASSISTANT INTELLIGENT POUR L'APPRENTISSAGE</p>
 
         <h1>
           Comprenez votre code.
@@ -82,8 +122,8 @@ function AccueilPage() {
         </h1>
 
         <p className="description">
-          CodeCheck analyse votre travail de programmation, vérifie les
-          tests et vous aide à démontrer votre compréhension du code.
+          CodeCheck analyse votre travail de programmation, vérifie les tests et
+          vous aide à démontrer votre compréhension du code.
         </p>
 
         <a className="bouton-principal" href="#soumission">
@@ -112,9 +152,7 @@ function AccueilPage() {
 
         <section id="soumission" className="zone-soumission">
           <h2>Soumettre un travail</h2>
-          <p>
-            Renseignez vos informations pour lancer l'analyse de votre TP.
-          </p>
+          <p>Renseignez vos informations pour lancer l'analyse de votre TP.</p>
 
           <form className="formulaire" onSubmit={gererSoumission}>
             <label htmlFor="assignment">Identifiant du TP</label>
