@@ -105,6 +105,33 @@ def test_multiagent_trace_and_teacher_code_inspector_ready_and_failed():
         assert "def moyenne" in payload["files"][0]["content"]
         assert "# modifie par etudiant" in (payload["challenge_submitted_code"] or "")
 
+        # Verification multi-fichiers avec sous-dossiers via capture_repo_files + endpoint /files
+        from app.agents.sandbox_agent import capture_repo_files
+        from app.db.database import SessionLocal
+        from app.db.models import Submission as SubmissionModel
+        import json as _json
+
+        with tempfile.TemporaryDirectory() as tmp_repo:
+            root = Path(tmp_repo)
+            (root / "stats.py").write_text("def moyenne(x): return sum(x)/len(x)\n", encoding="utf-8")
+            (root / "README.md").write_text("# Mon TP\n", encoding="utf-8")
+            (root / "utils").mkdir()
+            (root / "utils" / "helpers.py").write_text("def clean(x): return x\n", encoding="utf-8")
+            captured = capture_repo_files(root)
+            assert len(captured) == 3
+
+            with SessionLocal() as db:
+                db_sub = db.get(SubmissionModel, sub_id)
+                db_sub.files_snapshot_json = _json.dumps(captured, ensure_ascii=False)
+                db.commit()
+
+        multi_res = client.get(f"/api/submissions/{sub_id}/files", headers=teacher_headers)
+        assert multi_res.status_code == 200
+        paths = [f["path"] for f in multi_res.json()["files"]]
+        assert paths[0] == "stats.py"
+        assert "README.md" in paths
+        assert "utils/helpers.py" in paths
+
         # 2. Soumission en echec (boucle infinie / timeout) : code TOUJOURS inspectable par le prof !
         broken_res = client.post(
             "/api/submissions",

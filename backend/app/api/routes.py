@@ -339,7 +339,11 @@ def get_submission_files(
     if sub.files_snapshot_json:
         try:
             parsed = json.loads(sub.files_snapshot_json)
-            if isinstance(parsed, dict):
+            if isinstance(parsed, list):
+                for entry in parsed:
+                    if isinstance(entry, dict) and entry.get("path"):
+                        raw_files[str(entry["path"])] = str(entry.get("content", ""))
+            elif isinstance(parsed, dict):
                 raw_files = {str(k): str(v) for k, v in parsed.items()}
         except json.JSONDecodeError:
             raw_files = {}
