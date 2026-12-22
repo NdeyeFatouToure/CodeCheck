@@ -116,12 +116,20 @@ class QuestionDetailReport(BaseModel):
     computed_by: str
 
 
+class TestErrorItem(BaseModel):
+    test: str
+    file: str
+    line: int | None = None
+    error: str
+
+
 class ReportResponse(BaseModel):
     report_id: str
     submission_id: str
     student_name: str
     scores: ReportScores
     details: list[QuestionDetailReport]
+    test_errors: list[TestErrorItem] = []
     explanation: str
     refactor_suggestions: list[str]
     flags: list[str]

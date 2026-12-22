@@ -29,7 +29,7 @@ from app.config import TEACHER_PIN
 from app.db.database import get_db
 from app.db.models import Answer, Assignment, Question, Report, Submission
 from app.orchestrator import get_language_adapter, get_llm_client, process_submission_pipeline
-from app.reports.builder import build_or_refresh_report
+from app.reports.builder import build_or_refresh_report, extract_test_errors
 
 router = APIRouter(prefix="/api", tags=["CodeCheck"])
 
@@ -279,6 +279,7 @@ def get_report(submission_id: str, db: Session = Depends(get_db)):
             total=report.score_total,
         ),
         details=details,
+        test_errors=extract_test_errors(sub.tests_raw_json),
         explanation=report.explanation_text,
         refactor_suggestions=json.loads(report.refactor_suggestions_json),
         flags=json.loads(report.flags_json),

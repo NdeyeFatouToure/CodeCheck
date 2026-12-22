@@ -1,5 +1,5 @@
-# Module de calcul de la note finale
-# TODO (branche feat/scoring) : ajouter la vraie formule fixe (40% tests + 30% questions + 30% defi) et les flags
+# Module de calcul deterministe de la note finale :
+# 40% tests + 30% questions + 30% defi, avec flags objectifs (aucun LLM).
 
 
 def compute_scores(
@@ -10,14 +10,34 @@ def compute_scores(
     challenge_passed: int,
     challenge_total: int,
 ) -> dict:
-    # Placeholder temporaire sur main en attendant la branche de notation
+    score_tests = (
+        round(40.0 * (tests_passed / tests_total), 1) if tests_total > 0 else 0.0
+    )
+    score_questions = (
+        round(30.0 * (questions_correct / questions_total), 1)
+        if questions_total > 0
+        else 0.0
+    )
+    score_challenge = (
+        round(30.0 * (challenge_passed / challenge_total), 1)
+        if challenge_total > 0
+        else 0.0
+    )
+    score_total = round(score_tests + score_questions + score_challenge, 1)
+
+    flags: list[str] = []
+    if tests_total == 0:
+        flags.append("no_tests_executed")
+    if score_tests >= 32.0 and (score_questions + score_challenge) < 25.0:
+        flags.append("tests_ok_but_low_understanding")
+
     return {
         "scores": {
-            "tests": 0.0,
-            "questions": 0.0,
-            "challenge": 0.0,
-            "total": 0.0,
+            "tests": score_tests,
+            "questions": score_questions,
+            "challenge": score_challenge,
+            "total": score_total,
         },
-        "flags": [],
-        "formula": "pending",
+        "flags": flags,
+        "formula": "40/30/30",
     }

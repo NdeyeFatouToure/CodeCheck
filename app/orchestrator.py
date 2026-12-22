@@ -1,5 +1,6 @@
 import json
 import logging
+import os
 from pathlib import Path
 
 from app.analysis.ast_analyzer import analyze_python_source
@@ -9,6 +10,7 @@ from app.languages.base import LanguageAdapter
 from app.languages.mock_python import MockPythonAdapter
 from app.llm.base import LLMClient
 from app.llm.fallback import FallbackLLMClient
+from app.llm.gemini import GeminiLLMClient
 from app.questions.generator import generate_qlc_questions
 
 logger = logging.getLogger("codecheck.orchestrator")
@@ -29,7 +31,9 @@ def get_language_adapter() -> LanguageAdapter:
 
 
 def get_llm_client() -> LLMClient:
-    # TODO (feat/llm) : basculer sur Gemini quand LLM_PROVIDER=gemini
+    provider = os.getenv("LLM_PROVIDER", "fallback").strip().lower()
+    if provider == "gemini":
+        return GeminiLLMClient()
     return FallbackLLMClient()
 
 
@@ -80,7 +84,16 @@ def process_submission_pipeline(submission_id: str, session_factory=SessionLocal
             snapshot = adapter.fetch_source_snapshot(sub.repo_url, assignment.challenge_target_file)
             sub.source_code_snapshot = snapshot
 
-            functions = analyze_python_source(snapshot, assignment.challenge_target_file)
+            try:
+                functions = analyze_python_source(snapshot, assignment.challenge_target_file)
+            except SyntaxError as exc:
+                transition_status(
+                    sub,
+                    "failed",
+                    f"Erreur de syntaxe dans {assignment.challenge_target_file} ligne {exc.lineno} : {exc.msg}",
+                )
+                db.commit()
+                return
             if not functions:
                 transition_status(sub, "failed", "Aucune fonction analysable trouvée dans le dépôt.")
                 db.commit()
