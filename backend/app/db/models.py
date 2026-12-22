@@ -11,12 +11,33 @@ class Base(DeclarativeBase):
     pass
 
 
+# Utilisateurs : etudiants (GitHub) et enseignants (email + mot de passe)
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    role: Mapped[str] = mapped_column(String(20))
+    github_id: Mapped[str | None] = mapped_column(String(50), unique=True, nullable=True)
+    username: Mapped[str] = mapped_column(String(120))
+    avatar_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    email: Mapped[str | None] = mapped_column(String(180), unique=True, nullable=True)
+    password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
+
+
+# Une classe appartient a un enseignant
+class Classe(Base):
+    __tablename__ = "classes"
+
+    code: Mapped[str] = mapped_column(String(40), primary_key=True)
+    teacher_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+
+
 # Table des TP (chaque TP appartient a une classe / un prof)
 class Assignment(Base):
     __tablename__ = "assignments"
 
     id: Mapped[str] = mapped_column(String(50), primary_key=True)
-    class_code: Mapped[str] = mapped_column(String(40))
+    class_code: Mapped[str] = mapped_column(ForeignKey("classes.code"))
     teacher_name: Mapped[str] = mapped_column(String(120))
     title: Mapped[str] = mapped_column(String(200))
     language: Mapped[str] = mapped_column(String(30), default="python")
@@ -33,6 +54,9 @@ class Submission(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     assignment_id: Mapped[str] = mapped_column(ForeignKey("assignments.id", ondelete="CASCADE"))
     student_name: Mapped[str] = mapped_column(String(120))
+    student_user_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("users.id"), nullable=True
+    )
     repo_url: Mapped[str] = mapped_column(String(500))
     status: Mapped[str] = mapped_column(String(20), default="queued")
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
