@@ -3,7 +3,7 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -25,13 +25,21 @@ from app.api.schemas import (
     SubmissionStateResponse,
     TeacherValidationRequest,
 )
-from app.config import TEACHER_PIN
+from app.auth.dependencies import get_optional_user, require_teacher
 from app.db.database import get_db
-from app.db.models import Answer, Assignment, Question, Report, Submission
+from app.db.models import Answer, Assignment, Classe, Question, Report, Submission, User
 from app.orchestrator import get_language_adapter, get_llm_client, process_submission_pipeline
 from app.reports.builder import build_or_refresh_report
 
 router = APIRouter(prefix="/api", tags=["CodeCheck"])
+
+
+# Un enseignant ne voit que les TP de ses propres classes
+def check_teacher_owns(db: Session, teacher: User, assignment_id: str) -> None:
+    assignment = db.get(Assignment, assignment_id)
+    classe = db.get(Classe, assignment.class_code) if assignment else None
+    if classe is None or classe.teacher_id != teacher.id:
+        raise HTTPException(status_code=403, detail="Ce TP n'appartient pas à vos classes.")
 
 
 # Liste des TP disponibles (permet de voir le code de classe et le prof)
@@ -57,6 +65,7 @@ def create_submission(
     payload: SubmissionCreate,
     background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
+    user: User | None = Depends(get_optional_user),
 ):
     assignment = db.get(Assignment, payload.assignment_id)
     if not assignment:
@@ -66,7 +75,8 @@ def create_submission(
     submission = Submission(
         id=sub_id,
         assignment_id=payload.assignment_id,
-        student_name=payload.student_name.strip(),
+        student_name=user.username if user and user.role == "student" else payload.student_name.strip(),
+        student_user_id=user.id if user and user.role == "student" else None,
         repo_url=str(payload.repo_url),
         status="queued",
     )
@@ -82,9 +92,17 @@ def create_submission(
 def list_submissions(
     assignment_id: str | None = Query(default=None, description="Filtre par code TP / classe"),
     db: Session = Depends(get_db),
+    teacher: User = Depends(require_teacher),
 ):
-    stmt = select(Submission).order_by(Submission.created_at.desc())
+    stmt = (
+        select(Submission)
+        .join(Assignment, Submission.assignment_id == Assignment.id)
+        .join(Classe, Assignment.class_code == Classe.code)
+        .where(Classe.teacher_id == teacher.id)
+        .order_by(Submission.created_at.desc())
+    )
     if assignment_id:
+        check_teacher_owns(db, teacher, assignment_id)
         stmt = stmt.where(Submission.assignment_id == assignment_id)
     rows = db.scalars(stmt).all()
 
@@ -110,10 +128,16 @@ def list_submissions(
 
 # Route appelee en polling par le front pour suivre l'avancement de l'analyse
 @router.get("/submissions/{submission_id}", response_model=SubmissionStateResponse)
-def get_submission(submission_id: str, db: Session = Depends(get_db)):
+def get_submission(
+    submission_id: str,
+    db: Session = Depends(get_db),
+    user: User | None = Depends(get_optional_user),
+):
     sub = db.get(Submission, submission_id)
     if not sub:
         raise HTTPException(status_code=404, detail="Soumission introuvable.")
+    if user and user.role == "teacher":
+        check_teacher_owns(db, user, sub.assignment_id)
     return SubmissionStateResponse(
         submission_id=sub.id,
         assignment_id=sub.assignment_id,
@@ -247,10 +271,16 @@ def submit_challenge(submission_id: str, payload: ChallengeSubmit, db: Session =
 
 # Genere et renvoie le rapport complet avec les details et les preuves d'execution
 @router.get("/submissions/{submission_id}/report", response_model=ReportResponse)
-def get_report(submission_id: str, db: Session = Depends(get_db)):
+def get_report(
+    submission_id: str,
+    db: Session = Depends(get_db),
+    user: User | None = Depends(get_optional_user),
+):
     sub = db.get(Submission, submission_id)
     if not sub:
         raise HTTPException(status_code=404, detail="Soumission introuvable.")
+    if user and user.role == "teacher":
+        check_teacher_owns(db, user, sub.assignment_id)
 
     report = build_or_refresh_report(db, sub, get_llm_client())
     details = [
@@ -287,20 +317,18 @@ def get_report(submission_id: str, db: Session = Depends(get_db)):
     )
 
 
-# Validation finale reservee au prof (verifie le code PIN dans le header X-Teacher-Pin)
+# Validation finale reservee au prof proprietaire de la classe (JWT)
 @router.post("/reports/{report_id}/validate")
 def validate_report(
     report_id: str,
     payload: TeacherValidationRequest,
-    x_teacher_pin: str | None = Header(default=None),
     db: Session = Depends(get_db),
+    teacher: User = Depends(require_teacher),
 ):
-    if x_teacher_pin != TEACHER_PIN:
-        raise HTTPException(status_code=403, detail="PIN enseignant invalide ou manquant (header X-Teacher-Pin).")
-
     report = db.get(Report, report_id)
     if not report:
         raise HTTPException(status_code=404, detail="Rapport introuvable.")
+    check_teacher_owns(db, teacher, report.submission.assignment_id)
 
     report.teacher_validation = payload.decision
     report.teacher_note = payload.teacher_note

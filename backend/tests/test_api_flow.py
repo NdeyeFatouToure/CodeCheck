@@ -7,7 +7,7 @@ _tmp_db = Path(tempfile.gettempdir()) / "codecheck_test_suite.db"
 if _tmp_db.exists():
     _tmp_db.unlink()
 os.environ["DATABASE_URL"] = f"sqlite:///{_tmp_db}"
-os.environ["TEACHER_PIN"] = "2026"
+os.environ["DEMO_TEACHER_PASSWORD"] = "test-only-password"
 
 from fastapi.testclient import TestClient  # noqa: E402
 from app.main import app  # noqa: E402
@@ -67,24 +67,21 @@ def test_full_student_and_teacher_workflow():
         assert "scores" in report
         assert all(d["evidence"] for d in report["details"])
 
-        # 8. Vue enseignant : liste filtree par TP + validation avec PIN
-        teacher_list = client.get("/api/submissions?assignment_id=tp1").json()
+        # 8. Vue enseignant : liste filtree par TP + validation avec JWT
+        login = client.post(
+            "/api/auth/teacher/login",
+            json={"email": "prof.diop@isi.sn", "password": "test-only-password"},
+        )
+        teacher = {"Authorization": f"Bearer {login.json()['access_token']}"}
+        teacher_list = client.get("/api/submissions?assignment_id=tp1", headers=teacher).json()
         assert any(item["submission_id"] == sub_id for item in teacher_list)
 
-        bad_pin = client.post(
-            f"/api/reports/{report['report_id']}/validate",
-            json={"decision": "oral_review_needed", "teacher_note": "A revoir"},
-            headers={"X-Teacher-Pin": "0000"},
-        )
-        assert bad_pin.status_code == 403
-
-        ok_pin = client.post(
-            f"/api/reports/{report['report_id']}/validate",
-            json={"decision": "oral_review_needed", "teacher_note": "Convoquer 2 min a l'oral"},
-            headers={"X-Teacher-Pin": "2026"},
-        )
-        assert ok_pin.status_code == 200
-        assert ok_pin.json()["teacher_validation"] == "oral_review_needed"
+        url = f"/api/reports/{report['report_id']}/validate"
+        body = {"decision": "oral_review_needed", "teacher_note": "Convoquer 2 min a l'oral"}
+        assert client.post(url, json=body).status_code == 401
+        ok = client.post(url, json=body, headers=teacher)
+        assert ok.status_code == 200
+        assert ok.json()["teacher_validation"] == "oral_review_needed"
 
 
 def test_broken_repo_graceful_failure():

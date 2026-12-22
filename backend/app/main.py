@@ -6,6 +6,9 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes import router as api_router
+from app.auth.github_oauth import router as github_router
+from app.auth.routes import router as auth_router
+from app.auth.seed import seed_demo_teachers
 from app.config import ASSIGNMENTS_DIR, FRONTEND_ORIGIN
 from app.db.database import SessionLocal, engine
 from app.db.models import Assignment, Base
@@ -49,6 +52,7 @@ def seed_default_assignments() -> None:
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     Base.metadata.create_all(bind=engine)
+    seed_demo_teachers()  # avant les TP : class_code pointe vers classes
     seed_default_assignments()
     logger.info("CodeCheck API demarree (tables creees et TP1 pret).")
     yield
@@ -71,6 +75,8 @@ app.add_middleware(
 )
 
 app.include_router(api_router)
+app.include_router(auth_router)
+app.include_router(github_router)
 
 
 # Route simple pour verifier que le serveur tourne bien
