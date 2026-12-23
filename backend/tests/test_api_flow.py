@@ -20,12 +20,12 @@ def test_full_student_and_teacher_workflow():
         assignments = client.get("/api/assignments").json()
         assert any(a["id"] == "tp1" and a["class_code"] == "L3GL-ISI" for a in assignments)
 
-        # 2. L'etudiant soumet son depot GitHub
+        # 2. L'etudiant soumet un depot de demo local (en mode mock, les URL GitHub externes sont refusees)
         create_res = client.post(
             "/api/submissions",
             json={
                 "assignment_id": "tp1",
-                "repo_url": "https://github.com/demo/copie_ia",
+                "repo_url": "local://copie_ia",
                 "student_name": "Amadou Test",
             },
         )
@@ -80,24 +80,33 @@ def test_full_student_and_teacher_workflow():
         assert "scores" in report
         assert all(d["evidence"] for d in report["details"])
 
-        # 8. Vue enseignant : liste filtree par TP + validation avec PIN
-        teacher_list = client.get("/api/submissions?assignment_id=tp1").json()
+        # 8. Vue enseignant : acces refuse sans JWT, puis liste filtree + validation via JWT enseignant
+        assert client.get("/api/submissions?assignment_id=tp1").status_code == 401
+        login_res = client.post(
+            "/api/auth/login",
+            json={"email": "prof@isi.sn", "password": "CodeCheck2026!"},
+        )
+        assert login_res.status_code == 200
+        teacher_headers = {"Authorization": f"Bearer {login_res.json()['access_token']}"}
+
+        teacher_list = client.get("/api/submissions?assignment_id=tp1", headers=teacher_headers).json()
         assert any(item["submission_id"] == sub_id for item in teacher_list)
 
-        bad_pin = client.post(
+        # Le PIN 2026 ne suffit plus : un appel sans JWT prof est refuse (401)
+        no_jwt = client.post(
             f"/api/reports/{report['report_id']}/validate",
             json={"decision": "oral_review_needed", "teacher_note": "A revoir"},
-            headers={"X-Teacher-Pin": "0000"},
-        )
-        assert bad_pin.status_code == 403
-
-        ok_pin = client.post(
-            f"/api/reports/{report['report_id']}/validate",
-            json={"decision": "oral_review_needed", "teacher_note": "Convoquer 2 min a l'oral"},
             headers={"X-Teacher-Pin": "2026"},
         )
-        assert ok_pin.status_code == 200
-        assert ok_pin.json()["teacher_validation"] == "oral_review_needed"
+        assert no_jwt.status_code == 401
+
+        ok_jwt = client.post(
+            f"/api/reports/{report['report_id']}/validate",
+            json={"decision": "oral_review_needed", "teacher_note": "Convoquer 2 min a l'oral"},
+            headers=teacher_headers,
+        )
+        assert ok_jwt.status_code == 200
+        assert ok_jwt.json()["teacher_validation"] == "oral_review_needed"
 
 
 def test_broken_repo_graceful_failure():
@@ -107,7 +116,7 @@ def test_broken_repo_graceful_failure():
             "/api/submissions",
             json={
                 "assignment_id": "tp1",
-                "repo_url": "https://github.com/demo/casse",
+                "repo_url": "local://casse",
                 "student_name": "Moussa Casse",
             },
         )

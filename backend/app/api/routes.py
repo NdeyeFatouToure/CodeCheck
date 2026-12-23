@@ -1,17 +1,19 @@
 import ast
 import json
 import re
+import threading
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.agents.base import record_agent_trace
 from app.agents.challenge_agent import ChallengeEvaluatorAgent
 from app.agents.diagnostic_agent import DiagnosticScoringAgent
+from app.agents.examiner_agent import ExaminerAgent, load_examiner_state
 from app.api.schemas import (
     AgentTraceItem,
     AnswersSubmit,
@@ -21,7 +23,13 @@ from app.api.schemas import (
     ChallengeResponse,
     ChallengeResult,
     ChallengeSubmit,
+    ClassAnalyticsResponse,
     CodeFileItem,
+    ExaminerAnswerSubmit,
+    ExaminerHistoryItem,
+    ExaminerPendingQuestion,
+    ExaminerStateResponse,
+    OralSheetOut,
     QuestionDetailReport,
     QuestionPublic,
     QuestionTarget,
@@ -34,16 +42,18 @@ from app.api.schemas import (
     SubmissionStateResponse,
     TeacherValidationRequest,
 )
-from app.auth.security import get_optional_user, require_teacher
+from app.auth.security import get_optional_user, require_teacher, require_user
 from app.config import (
     ASSIGNMENTS_DIR,
     CHALLENGE_TIME_LIMIT_SECONDS,
+    MAX_CHALLENGE_ATTEMPTS,
     SANDBOX_DOCKER_IMAGE,
-    TEACHER_PIN,
 )
 from app.db.database import get_db
 from app.db.models import Answer, Assignment, ClassRoom, Question, Report, Submission, User
 from app.orchestrator import get_language_adapter, get_llm_client, process_submission_pipeline
+from app.reports.builder import is_evaluation_complete
+from app.reports.oral_sheet import build_class_analytics, build_oral_sheet
 from app.sandbox.image_builder import (
     DependencyValidationError,
     build_assignment_image,
@@ -60,13 +70,20 @@ def _slugify_tp_id(title: str) -> str:
     return f"{base}-{uuid.uuid4().hex[:6]}"
 
 
-def _serialize_assignment(a: Assignment) -> AssignmentOut:
+def _parse_json_list(raw: str | None) -> list:
+    if not raw:
+        return []
     try:
-        deps = json.loads(a.dependencies_json or "[]")
-        if not isinstance(deps, list):
-            deps = []
+        data = json.loads(raw)
+        return data if isinstance(data, list) else []
     except json.JSONDecodeError:
-        deps = []
+        return []
+
+
+def _serialize_assignment(a: Assignment) -> AssignmentOut:
+    deps = _parse_json_list(a.dependencies_json)
+    pub_cases = _parse_json_list(getattr(a, "public_test_cases_json", None))
+    hid_cases = _parse_json_list(getattr(a, "hidden_test_cases_json", None))
 
     return AssignmentOut(
         id=a.id,
@@ -78,6 +95,8 @@ def _serialize_assignment(a: Assignment) -> AssignmentOut:
         description=a.description,
         instructions=a.instructions,
         challenge_prompt=a.challenge_prompt,
+        public_test_cases=pub_cases,
+        hidden_test_cases_count=len(hid_cases),
         dependencies=deps,
         docker_image=a.docker_image or SANDBOX_DOCKER_IMAGE,
         image_status=a.image_status or "ready",
@@ -187,6 +206,12 @@ def create_assignment(
             or "Modifiez la fonction principale selon les consignes du TP."
         ),
         challenge_target_file=payload.challenge_target_file.strip() or "stats.py",
+        public_test_cases_json=json.dumps(
+            [c.model_dump() for c in payload.public_test_cases], ensure_ascii=False
+        ),
+        hidden_test_cases_json=json.dumps(
+            [c.model_dump() for c in payload.hidden_test_cases], ensure_ascii=False
+        ),
         dependencies_json=json.dumps(validated_deps, ensure_ascii=False),
         docker_image=docker_image,
         image_status=image_status,
@@ -236,12 +261,12 @@ def create_submission(
     return SubmissionCreated(submission_id=sub_id, status="queued")
 
 
-# Vue enseignant : liste les soumissions (isolation par classe/enseignant si connecte en JWT)
+# Vue protegee : liste les soumissions (strictement authentifiee — isolation par enseignant ou etudiant)
 @router.get("/submissions", response_model=list[SubmissionListItem])
 def list_submissions(
     assignment_id: str | None = Query(default=None, description="Filtre par code TP"),
     class_code: str | None = Query(default=None, description="Filtre par code classe"),
-    current_user: User | None = Depends(get_optional_user),
+    current_user: User = Depends(require_user),
     db: Session = Depends(get_db),
 ):
     stmt = select(Submission, Assignment).join(
@@ -253,12 +278,13 @@ def list_submissions(
     if class_code:
         stmt = stmt.where(Assignment.class_code == class_code)
 
-    # Isolation multi-enseignants et etudiants
-    if current_user is not None:
-        if current_user.role == "teacher":
-            stmt = stmt.where(Assignment.teacher_id == current_user.id)
-        elif current_user.role == "student":
-            stmt = stmt.where(Submission.student_id == current_user.id)
+    # Isolation stricte multi-enseignants et etudiants
+    if current_user.role == "teacher":
+        stmt = stmt.where(Assignment.teacher_id == current_user.id)
+    elif current_user.role == "student":
+        stmt = stmt.where(Submission.student_id == current_user.id)
+    else:
+        raise HTTPException(status_code=403, detail="Rôle non autorisé.")
 
     rows = db.execute(stmt).all()
 
@@ -305,30 +331,20 @@ def get_submission(submission_id: str, db: Session = Depends(get_db)):
     )
 
 
-# Inspection manuelle du code clone de l'etudiant (STRICTEMENT reservee a l'enseignant)
+# Inspection manuelle du code clone de l'etudiant (STRICTEMENT reservee a l'enseignant connecte)
 # Fonctionne aussi pour les soumissions en echec (failed / erreur syntaxe / timeout) !
 @router.get("/submissions/{submission_id}/files", response_model=SubmissionFilesResponse)
 def get_submission_files(
     submission_id: str,
-    x_teacher_pin: str | None = Header(default=None),
-    current_user: User | None = Depends(get_optional_user),
+    teacher: User = Depends(require_teacher),
     db: Session = Depends(get_db),
 ):
-    is_teacher_jwt = current_user is not None and current_user.role == "teacher"
-    is_valid_pin = x_teacher_pin is not None and x_teacher_pin == TEACHER_PIN
-
-    if not is_teacher_jwt and not is_valid_pin:
-        raise HTTPException(
-            status_code=403,
-            detail="Accès réservé à l'enseignant pour l'inspection du code étudiant.",
-        )
-
     sub = db.get(Submission, submission_id)
     if not sub:
         raise HTTPException(status_code=404, detail="Soumission introuvable.")
 
     assignment = db.get(Assignment, sub.assignment_id)
-    if is_teacher_jwt and assignment and assignment.teacher_id and assignment.teacher_id != current_user.id:
+    if assignment and assignment.teacher_id and assignment.teacher_id != teacher.id:
         raise HTTPException(
             status_code=403,
             detail="Vous ne pouvez inspecter que le code des TP de vos propres classes.",
@@ -512,10 +528,12 @@ def get_challenge(submission_id: str, db: Session = Depends(get_db)):
         time_limit_seconds=CHALLENGE_TIME_LIMIT_SECONDS,
         remaining_seconds=remaining,
         expired=(remaining <= 0),
+        attempts_used=sub.challenge_attempts or 0,
+        max_attempts=MAX_CHALLENGE_ATTEMPTS,
     )
 
 
-# Soumission du code modifie -> ChallengeEvaluatorAgent lance les tests caches (sans fuite de logs)
+# Soumission du code modifie -> exige l'ouverture prealable du defi + limite les essais + lance tests caches
 @router.post("/submissions/{submission_id}/challenge", response_model=ChallengeResult)
 def submit_challenge(submission_id: str, payload: ChallengeSubmit, db: Session = Depends(get_db)):
     sub = db.get(Submission, submission_id)
@@ -524,13 +542,25 @@ def submit_challenge(submission_id: str, payload: ChallengeSubmit, db: Session =
     if sub.status != "ready":
         raise HTTPException(status_code=409, detail=f"Soumission non prête (statut : {sub.status}).")
 
-    if sub.challenge_started_at is not None:
-        remaining = _compute_challenge_remaining_seconds(sub.challenge_started_at)
-        if remaining <= 0:
-            raise HTTPException(
-                status_code=409,
-                detail="Le temps imparti pour le défi de modification est écoulé.",
-            )
+    if sub.challenge_started_at is None:
+        raise HTTPException(
+            status_code=409,
+            detail="Vous devez d'abord ouvrir le défi afin de démarrer le chronomètre avant de soumettre votre code.",
+        )
+
+    remaining = _compute_challenge_remaining_seconds(sub.challenge_started_at)
+    if remaining <= 0:
+        raise HTTPException(
+            status_code=409,
+            detail="Le temps imparti pour le défi de modification est écoulé.",
+        )
+
+    attempts = sub.challenge_attempts or 0
+    if attempts >= MAX_CHALLENGE_ATTEMPTS:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Nombre maximal de tentatives atteint ({MAX_CHALLENGE_ATTEMPTS}/{MAX_CHALLENGE_ATTEMPTS}) pour ce défi.",
+        )
 
     assignment = db.get(Assignment, sub.assignment_id)
     if not assignment:
@@ -541,16 +571,19 @@ def submit_challenge(submission_id: str, payload: ChallengeSubmit, db: Session =
         if (assignment.image_status == "ready" and assignment.docker_image)
         else None
     )
+    hidden_cases = _parse_json_list(getattr(assignment, "hidden_test_cases_json", None))
     challenge_agent = ChallengeEvaluatorAgent(get_language_adapter(docker_image=target_image))
     res, trace = challenge_agent.evaluate(
         modified_code=payload.code,
         target_file=assignment.challenge_target_file,
         hidden_tests_dir=Path(assignment.hidden_tests_path),
+        hidden_test_cases=hidden_cases,
     )
 
     passed_count = res.get("passed", 0)
     total_count = res.get("total", 0)
     sub.challenge_submitted_code = payload.code
+    sub.challenge_attempts = attempts + 1
     sub.challenge_passed = passed_count
     sub.challenge_total = total_count
     record_agent_trace(sub, trace)
@@ -563,35 +596,67 @@ def submit_challenge(submission_id: str, payload: ChallengeSubmit, db: Session =
     )
 
 
-# Genere et renvoie le rapport complet via DiagnosticScoringAgent (fonctionne aussi pour failed)
+# Genere et renvoie le rapport complet (masque strictement expected & evidence avant reponse de l'etudiant !)
 @router.get("/submissions/{submission_id}/report", response_model=ReportResponse)
-def get_report(submission_id: str, db: Session = Depends(get_db)):
+def get_report(
+    submission_id: str,
+    current_user: User | None = Depends(get_optional_user),
+    db: Session = Depends(get_db),
+):
     sub = db.get(Submission, submission_id)
     if not sub:
         raise HTTPException(status_code=404, detail="Soumission introuvable.")
 
+    assignment = db.get(Assignment, sub.assignment_id)
+    is_owning_teacher = bool(
+        current_user is not None
+        and current_user.role == "teacher"
+        and (not assignment or not assignment.teacher_id or assignment.teacher_id == current_user.id)
+    )
+    if current_user is not None and current_user.role == "teacher" and not is_owning_teacher:
+        raise HTTPException(
+            status_code=403,
+            detail="Ce rapport n'appartient pas à vos classes.",
+        )
+    if (
+        current_user is not None
+        and current_user.role == "student"
+        and sub.student_id
+        and sub.student_id != current_user.id
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="Vous ne pouvez consulter que vos propres rapports.",
+        )
+
     diagnostic_agent = DiagnosticScoringAgent(get_llm_client())
     report = diagnostic_agent.build_report(db, sub)
-    details = [
-        QuestionDetailReport(
-            question_id=q.id,
-            target=QuestionTarget(
-                file=q.target_file, function=q.target_function, lineno=q.target_lineno
-            ),
-            correct=bool(q.answer.is_correct) if q.answer else False,
-            expected=q.correct_answer,
-            given=q.answer.given_answer if q.answer else "",
-            evidence=q.execution_evidence,
-            computed_by=q.computed_by,
+    complete = is_evaluation_complete(sub)
+
+    details: list[QuestionDetailReport] = []
+    for q in sub.questions:
+        answered = q.answer is not None
+        reveal_solution = is_owning_teacher or answered
+        details.append(
+            QuestionDetailReport(
+                question_id=q.id,
+                target=QuestionTarget(
+                    file=q.target_file, function=q.target_function, lineno=q.target_lineno
+                ),
+                correct=bool(q.answer.is_correct) if answered else False,
+                expected=q.correct_answer if reveal_solution else "",
+                given=q.answer.given_answer if answered else "",
+                evidence=q.execution_evidence if reveal_solution else None,
+                computed_by=q.computed_by,
+            )
         )
-        for q in sub.questions
-    ]
 
     return ReportResponse(
         report_id=report.id,
         submission_id=sub.id,
         student_name=sub.student_name,
         status=sub.status,
+        evaluation_complete=complete,
         error=sub.error_message,
         scores=ReportScores(
             tests=report.score_tests,
@@ -605,36 +670,168 @@ def get_report(submission_id: str, db: Session = Depends(get_db)):
         flags=json.loads(report.flags_json),
         teacher_validation=report.teacher_validation,
         teacher_note=report.teacher_note,
-        agent_trace=_parse_agent_trace(sub.agent_trace_json),
+        agent_trace=_parse_agent_trace(sub.agent_trace_json) if is_owning_teacher else [],
+        oral_sheet=OralSheetOut(**build_oral_sheet(sub)) if is_owning_teacher else None,
     )
 
 
-# Validation finale reservee au prof (JWT enseignant OU header X-Teacher-Pin)
+def _serialize_examiner_state(sub_id: str, state: dict) -> ExaminerStateResponse:
+    """Serialise l'etat de l'Examinateur sans jamais exposer la reponse attendue d'une question en attente."""
+    pending_raw = state.get("pending_question")
+    pending = ExaminerPendingQuestion(**pending_raw) if isinstance(pending_raw, dict) else None
+    history = [
+        ExaminerHistoryItem(
+            id=str(h.get("id", "")),
+            function=str(h.get("function", "")),
+            file=str(h.get("file", "")),
+            lineno=int(h.get("lineno") or 1),
+            question=str(h.get("question", "")),
+            given=str(h.get("given", "")),
+            free_text=bool(h.get("free_text", False)),
+            free_text_note=str(h.get("free_text_note", "")),
+            is_correct=h.get("is_correct"),
+            expected=str(h.get("expected", "")),
+            evidence=h.get("evidence"),
+            reason=str(h.get("reason", "")),
+        )
+        for h in state.get("history", [])
+        if isinstance(h, dict)
+    ]
+    return ExaminerStateResponse(
+        submission_id=sub_id,
+        status="concluded" if state.get("status") == "concluded" else "in_progress",
+        step_count=int(state.get("step_count") or 0),
+        max_steps=int(state.get("max_steps") or 8),
+        min_questions=int(state.get("min_questions") or 3),
+        questions_answered=len(history),
+        pending_question=pending,
+        history=history,
+        bilan=str(state.get("bilan") or ""),
+    )
+
+
+_EXAMINER_LOCKS_GUARD = threading.Lock()
+_EXAMINER_LOCKS: dict[str, threading.Lock] = {}
+
+
+def _get_examiner_lock(submission_id: str) -> threading.Lock:
+    with _EXAMINER_LOCKS_GUARD:
+        lock = _EXAMINER_LOCKS.get(submission_id)
+        if lock is None:
+            lock = threading.Lock()
+            _EXAMINER_LOCKS[submission_id] = lock
+        return lock
+
+
+# Etape 5 : demarre (ou reprend) l'entretien adaptatif de l'Agent Examinateur (protege contre double appel concurrent)
+@router.post("/submissions/{submission_id}/examiner/start", response_model=ExaminerStateResponse)
+def start_examiner(submission_id: str, db: Session = Depends(get_db)):
+    with _get_examiner_lock(submission_id):
+        db.expire_all()
+        sub = db.get(Submission, submission_id)
+        if not sub:
+            raise HTTPException(status_code=404, detail="Soumission introuvable.")
+        if sub.status != "ready":
+            raise HTTPException(status_code=409, detail=f"Entretien indisponible (statut : {sub.status}).")
+        assignment = db.get(Assignment, sub.assignment_id)
+        if not assignment:
+            raise HTTPException(status_code=404, detail="TP introuvable.")
+
+        target_image = (
+            assignment.docker_image
+            if (assignment.image_status == "ready" and assignment.docker_image)
+            else None
+        )
+        examiner = ExaminerAgent(
+            adapter=get_language_adapter(docker_image=target_image),
+            llm=get_llm_client(),
+        )
+        state = examiner.advance_until_question_or_done(db, sub, assignment)
+        return _serialize_examiner_state(sub.id, state)
+
+
+@router.get("/submissions/{submission_id}/examiner", response_model=ExaminerStateResponse)
+def get_examiner_state(submission_id: str, db: Session = Depends(get_db)):
+    sub = db.get(Submission, submission_id)
+    if not sub:
+        raise HTTPException(status_code=404, detail="Soumission introuvable.")
+    state = load_examiner_state(sub)
+    return _serialize_examiner_state(sub.id, state)
+
+
+@router.post("/submissions/{submission_id}/examiner/answer", response_model=ExaminerStateResponse)
+def submit_examiner_answer(
+    submission_id: str,
+    payload: ExaminerAnswerSubmit,
+    db: Session = Depends(get_db),
+):
+    sub = db.get(Submission, submission_id)
+    if not sub:
+        raise HTTPException(status_code=404, detail="Soumission introuvable.")
+    if sub.status != "ready":
+        raise HTTPException(status_code=409, detail=f"Soumission non prête (statut : {sub.status}).")
+    assignment = db.get(Assignment, sub.assignment_id)
+    if not assignment:
+        raise HTTPException(status_code=404, detail="TP introuvable.")
+
+    current = load_examiner_state(sub)
+    if current.get("status") == "concluded":
+        raise HTTPException(status_code=409, detail="Cet entretien adaptatif est déjà terminé.")
+    if current.get("pending_question") is None:
+        raise HTTPException(status_code=409, detail="Aucune question en attente : démarrez d'abord l'entretien.")
+
+    target_image = (
+        assignment.docker_image
+        if (assignment.image_status == "ready" and assignment.docker_image)
+        else None
+    )
+    examiner = ExaminerAgent(
+        adapter=get_language_adapter(docker_image=target_image),
+        llm=get_llm_client(),
+    )
+    state = examiner.submit_answer(
+        db=db,
+        submission=sub,
+        assignment=assignment,
+        given_answer=payload.answer,
+        free_text_note=payload.free_text_note,
+    )
+    return _serialize_examiner_state(sub.id, state)
+
+
+# Etape 7 : vue classe (cas les plus souvent rates) reservee a l'enseignant connecte
+@router.get("/analytics/class", response_model=ClassAnalyticsResponse)
+def get_class_analytics(
+    assignment_id: str | None = Query(default=None),
+    teacher: User = Depends(require_teacher),
+    db: Session = Depends(get_db),
+):
+    stmt = (
+        select(Submission)
+        .join(Assignment, Submission.assignment_id == Assignment.id)
+        .where(Assignment.teacher_id == teacher.id)
+    )
+    if assignment_id:
+        stmt = stmt.where(Submission.assignment_id == assignment_id)
+    subs = list(db.scalars(stmt).all())
+    return ClassAnalyticsResponse(**build_class_analytics(subs))
+
+
+# Validation finale strictement reservee a l'enseignant proprietaire (JWT uniquement, PIN supprime)
 @router.post("/reports/{report_id}/validate")
 def validate_report(
     report_id: str,
     payload: TeacherValidationRequest,
-    x_teacher_pin: str | None = Header(default=None),
-    current_user: User | None = Depends(get_optional_user),
+    teacher: User = Depends(require_teacher),
     db: Session = Depends(get_db),
 ):
-    is_teacher_jwt = current_user is not None and current_user.role == "teacher"
-    is_valid_pin = x_teacher_pin is not None and x_teacher_pin == TEACHER_PIN
-
-    if not is_teacher_jwt and not is_valid_pin:
-        raise HTTPException(
-            status_code=403,
-            detail="Accès réservé à l'enseignant (JWT enseignant ou header X-Teacher-Pin valide requis).",
-        )
-
     report = db.get(Report, report_id)
     if not report:
         raise HTTPException(status_code=404, detail="Rapport introuvable.")
 
-    # Si l'enseignant est connecte en JWT, on verifie que le TP lui appartient bien
-    if is_teacher_jwt and report.submission:
+    if report.submission:
         assignment = db.get(Assignment, report.submission.assignment_id)
-        if assignment and assignment.teacher_id and assignment.teacher_id != current_user.id:
+        if assignment and assignment.teacher_id and assignment.teacher_id != teacher.id:
             raise HTTPException(
                 status_code=403,
                 detail="Vous ne pouvez valider que les rapports des TP de vos propres classes.",

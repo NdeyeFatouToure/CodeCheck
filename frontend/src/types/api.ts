@@ -40,6 +40,14 @@ export interface GithubRepoItem {
   language?: string | null;
 }
 
+export interface TestCaseSpec {
+  name?: string;
+  function: string;
+  args: unknown[];
+  expected: unknown;
+  is_exception?: boolean;
+}
+
 export interface AssignmentOut {
   id: string;
   class_code: string;
@@ -50,6 +58,8 @@ export interface AssignmentOut {
   description?: string | null;
   instructions?: string | null;
   challenge_prompt?: string | null;
+  public_test_cases?: TestCaseSpec[];
+  hidden_test_cases_count?: number;
   dependencies?: string[];
   docker_image?: string;
   image_status?: "building" | "ready" | "failed" | string;
@@ -65,6 +75,8 @@ export interface AssignmentCreate {
   language: string;
   challenge_target_file?: string;
   challenge_prompt?: string;
+  public_test_cases?: TestCaseSpec[];
+  hidden_test_cases?: TestCaseSpec[];
   dependencies?: string[];
 }
 
@@ -144,6 +156,8 @@ export interface ChallengeResponse {
   time_limit_seconds?: number;
   remaining_seconds?: number;
   expired?: boolean;
+  attempts_used?: number;
+  max_attempts?: number;
 }
 
 export interface ChallengeResult {
@@ -180,11 +194,92 @@ export interface AgentTraceItem {
   timestamp?: string | null;
 }
 
+export interface ExaminerPendingQuestion {
+  id: string;
+  proof_key: string;
+  function: string;
+  file: string;
+  lineno: number;
+  question: string;
+  choices: string[];
+  free_text: boolean;
+  reason: string;
+  code_snippet: string;
+  start_lineno: number;
+}
+
+export interface ExaminerHistoryItem {
+  id: string;
+  function: string;
+  file: string;
+  lineno: number;
+  question: string;
+  given: string;
+  free_text: boolean;
+  free_text_note: string;
+  is_correct?: boolean | null;
+  expected: string;
+  evidence?: string | null;
+  reason: string;
+}
+
+export interface ExaminerStateResponse {
+  submission_id: string;
+  status: "in_progress" | "concluded";
+  step_count: number;
+  max_steps: number;
+  min_questions: number;
+  questions_answered: number;
+  pending_question?: ExaminerPendingQuestion | null;
+  history: ExaminerHistoryItem[];
+  bilan: string;
+}
+
+export interface OralSheetPoint {
+  file: string;
+  function: string;
+  lineno: number;
+  evidence: string;
+  issue: string;
+  suggested_question: string;
+}
+
+export interface FreeTextAnswerItem {
+  function: string;
+  lineno: number;
+  question: string;
+  answer: string;
+  note: string;
+  evidence?: string | null;
+}
+
+export interface OralSheetOut {
+  duration_minutes: number;
+  summary: string;
+  points: OralSheetPoint[];
+  free_text_answers: FreeTextAnswerItem[];
+}
+
+export interface ClassMissedCase {
+  function: string;
+  case: string;
+  missed_count: number;
+}
+
+export interface ClassAnalyticsResponse {
+  total_submissions: number;
+  completed_evaluations: number;
+  average_score?: number | null;
+  oral_review_recommended_count: number;
+  most_missed_cases: ClassMissedCase[];
+}
+
 export interface ReportResponse {
   report_id: string;
   submission_id: string;
   student_name: string;
   status?: SubmissionStatus;
+  evaluation_complete?: boolean;
   error?: string | null;
   scores: ReportScores;
   details: QuestionDetailReport[];
@@ -194,6 +289,7 @@ export interface ReportResponse {
   teacher_validation?: string | null;
   teacher_note?: string | null;
   agent_trace?: AgentTraceItem[];
+  oral_sheet?: OralSheetOut | null;
 }
 
 export interface CodeFileItem {

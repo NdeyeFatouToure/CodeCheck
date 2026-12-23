@@ -77,9 +77,19 @@ class OrchestratorAgent:
                 record_agent_trace(sub, capture_trace)
                 db.commit()
 
-                # Etape 2 : SandboxTestAgent execute les tests publics en sandbox isolee
+                # Etape 2 : SandboxTestAgent execute les tests publics (comparaison serveur via run_probe si cas definis)
+                try:
+                    public_cases = json.loads(assignment.public_test_cases_json or "[]")
+                    if not isinstance(public_cases, list):
+                        public_cases = []
+                except json.JSONDecodeError:
+                    public_cases = []
+
                 test_res, test_trace = self.sandbox_agent.run_public_tests(
-                    repo_dir, Path(assignment.public_tests_path)
+                    repo_dir,
+                    Path(assignment.public_tests_path),
+                    target_file=assignment.challenge_target_file,
+                    public_test_cases=public_cases,
                 )
                 sub.tests_passed = test_res.get("passed", 0)
                 sub.tests_total = test_res.get("total", 0)
@@ -109,6 +119,7 @@ class OrchestratorAgent:
                     target_file=assignment.challenge_target_file,
                     source_code=target_snapshot,
                     assignment_id=assignment.id,
+                    public_test_cases=public_cases,
                 )
                 record_agent_trace(sub, q_trace)
 
@@ -128,9 +139,30 @@ class OrchestratorAgent:
                 db.commit()
                 logger.info("Submission %s ready (%d questions)", sub.id, len(generated))
 
+            except PermissionError as exc:
+                msg = str(exc) or "Fichier ou lien symbolique interdit dans le dépôt."
+                logger.warning("Securite depot pour %s : %s", submission_id, msg)
+                db.rollback()
+                sub = db.get(Submission, submission_id)
+                if sub and sub.status not in {"ready", "failed"}:
+                    record_agent_trace(
+                        sub,
+                        AgentStepTrace(
+                            agent=self.sandbox_agent.name,
+                            role=self.sandbox_agent.role,
+                            action="checkout_and_capture",
+                            status="error",
+                            duration_ms=0,
+                            summary=msg,
+                        ),
+                    )
+                    transition_status(sub, "failed", msg)
+                    db.commit()
             except RepoFetchError as exc:
                 logger.warning("Depot inaccessible pour %s : %s", submission_id, exc)
-                if sub.status not in {"ready", "failed"}:
+                db.rollback()
+                sub = db.get(Submission, submission_id)
+                if sub and sub.status not in {"ready", "failed"}:
                     record_agent_trace(
                         sub,
                         AgentStepTrace(
@@ -146,7 +178,9 @@ class OrchestratorAgent:
                     db.commit()
             except FileNotFoundError as exc:
                 logger.warning("Fichier cible manquant pour %s : %s", submission_id, exc)
-                if sub.status not in {"ready", "failed"}:
+                db.rollback()
+                sub = db.get(Submission, submission_id)
+                if sub and sub.status not in {"ready", "failed"}:
                     record_agent_trace(
                         sub,
                         AgentStepTrace(
@@ -163,7 +197,9 @@ class OrchestratorAgent:
             except SyntaxError as exc:
                 msg = f"Erreur de syntaxe Python ligne {exc.lineno or '?'} : {exc.msg}"
                 logger.warning("Erreur de syntaxe Python pour %s : %s", submission_id, msg)
-                if sub.status not in {"ready", "failed"}:
+                db.rollback()
+                sub = db.get(Submission, submission_id)
+                if sub and sub.status not in {"ready", "failed"}:
                     record_agent_trace(
                         sub,
                         AgentStepTrace(
@@ -179,7 +215,10 @@ class OrchestratorAgent:
                     db.commit()
             except Exception as exc:
                 logger.exception("Erreur pipeline pour la soumission %s", submission_id)
-                if sub.status not in {"ready", "failed"}:
+                # Toujours annuler la transaction en erreur (ex. SQL) avant d'enregistrer l'etat failed
+                db.rollback()
+                sub = db.get(Submission, submission_id)
+                if sub and sub.status not in {"ready", "failed"}:
                     transition_status(sub, "failed", f"Erreur interne contrôlée : {exc}")
                     db.commit()
             finally:

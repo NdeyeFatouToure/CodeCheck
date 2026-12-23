@@ -17,24 +17,36 @@ _MAX_FILE_BYTES = 65_536
 def capture_repo_files(repo_dir: Path) -> list[dict]:
     """Capture les fichiers texte du depot clone pour l'inspection manuelle du prof.
 
-    Execute juste apres le clone (avant les tests) afin que meme un code qui plante
-    ou boucle a l'infini reste 100% consultable par l'enseignant.
+    Securite : ignore strictement tout lien symbolique et tout fichier resolu hors du depot
+    (bloque les attaques du type `stats.py -> /.../backend/.env`).
     """
     captured: list[dict] = []
     if not repo_dir.exists() or not repo_dir.is_dir():
         return captured
 
+    repo_root = repo_dir.resolve()
     for path in sorted(repo_dir.rglob("*")):
         if len(captured) >= _MAX_FILES:
             break
         if any(part in _SKIP_DIRS for part in path.parts):
             continue
+        # Bloque les liens symboliques (fichier ou dossier parent)
+        if path.is_symlink():
+            continue
+        if any(parent.is_symlink() for parent in path.parents if parent != repo_dir and repo_dir in parent.parents):
+            continue
         if not path.is_file():
+            continue
+        try:
+            resolved = path.resolve(strict=True)
+            if not resolved.is_relative_to(repo_root):
+                continue
+        except OSError:
             continue
         if path.suffix.lower() not in _ALLOWED_EXTENSIONS:
             continue
         try:
-            raw = path.read_bytes()
+            raw = resolved.read_bytes()
             if len(raw) > _MAX_FILE_BYTES:
                 content = raw[:_MAX_FILE_BYTES].decode("utf-8", errors="replace") + "\n# ... (tronqué)"
             else:
@@ -88,17 +100,33 @@ class SandboxTestAgent:
         return repo_dir, files, target_snapshot, trace
 
     def run_public_tests(
-        self, repo_dir: Path, public_tests_dir: Path
+        self,
+        repo_dir: Path,
+        public_tests_dir: Path,
+        target_file: str = "stats.py",
+        public_test_cases: list[dict] | None = None,
     ) -> tuple[dict, AgentStepTrace]:
+        from app.sandbox.case_evaluator import evaluate_cases_server_side
+
         t0 = time.perf_counter()
-        test_res = self.adapter.run_tests(repo_dir, public_tests_dir)
+        use_server_cases = bool(
+            public_test_cases and getattr(self.adapter, "supports_server_side_cases", False)
+        )
+        if use_server_cases:
+            test_res = evaluate_cases_server_side(
+                self.adapter, repo_dir, target_file, public_test_cases or []
+            )
+            mode_label = "comparaison serveur infalsifiable (run_probe)"
+        else:
+            test_res = self.adapter.run_tests(repo_dir, public_tests_dir)
+            mode_label = "sandbox pytest"
         duration_ms = int((time.perf_counter() - t0) * 1000)
 
         ok = test_res.get("status") == "ok"
         passed = test_res.get("passed", 0)
         total = test_res.get("total", 0)
         summary = (
-            f"Tests publics exécutés : {passed}/{total} réussis."
+            f"Tests publics exécutés ({mode_label}) : {passed}/{total} réussis."
             if ok
             else f"Échec d'exécution sandbox : {test_res.get('error') or test_res.get('status')}"
         )

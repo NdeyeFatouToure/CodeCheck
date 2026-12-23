@@ -6,6 +6,8 @@ from app.sandbox.repo_fetcher import RepoFetcher
 
 # Vrai adapteur Python : clone sur l'hote via RepoFetcher et execute tout dans Docker (--network none)
 class PythonDockerAdapter:
+    supports_server_side_cases = True
+
     def __init__(
         self,
         fetcher: RepoFetcher | None = None,
@@ -22,10 +24,23 @@ class PythonDockerAdapter:
             self.fetcher.cleanup(repo_dir)
 
     def fetch_source_snapshot(self, repo_dir: Path, target_file: str) -> str:
-        target_path = repo_dir / Path(target_file).name
+        safe_name = Path(target_file).name
+        if safe_name != target_file:
+            raise PermissionError(f"Chemin de fichier cible non autorisé : `{target_file}`.")
+        target_path = repo_dir / safe_name
+        if target_path.is_symlink():
+            raise PermissionError(
+                f"Lien symbolique interdit sur `{safe_name}` pour raison de sécurité."
+            )
         if not target_path.exists():
             raise FileNotFoundError(f"Fichier `{target_file}` introuvable dans le dépôt.")
-        return target_path.read_text(encoding="utf-8")
+        repo_root = repo_dir.resolve()
+        resolved = target_path.resolve(strict=True)
+        if not resolved.is_relative_to(repo_root):
+            raise PermissionError(
+                f"Fichier `{safe_name}` résolu hors du dépôt autorisé."
+            )
+        return resolved.read_text(encoding="utf-8")
 
     def run_tests(self, repo_dir: Path, tests_dir: Path) -> dict:
         return self.runner.run_public_tests(repo_dir, tests_dir)

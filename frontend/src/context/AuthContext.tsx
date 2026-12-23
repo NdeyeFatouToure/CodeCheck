@@ -25,6 +25,7 @@ interface AuthContextValue {
     full_name: string;
     email: string;
     password: string;
+    invite_code: string;
     class_code?: string;
     class_name?: string;
   }) => Promise<UserPublic>;
@@ -96,6 +97,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     full_name: string;
     email: string;
     password: string;
+    invite_code: string;
     class_code?: string;
     class_name?: string;
   }) {

@@ -10,7 +10,7 @@ from app.config import DEMO_REPOS_DIR
 
 # Autorise uniquement les URL HTTPS GitHub propres (evite les injections d'options git ou file://)
 GITHUB_URL_RE = re.compile(r"^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(\.git)?/?$")
-ALLOWED_LOCAL_DEMOS = {"bon", "copie_ia", "casse"}
+ALLOWED_LOCAL_DEMOS = {"bon", "copie_ia", "casse", "triche"}
 
 
 def _handle_remove_readonly(func, path, _exc_info) -> None:
@@ -50,6 +50,10 @@ class RepoFetcher:
         """Clone le depot dans un dossier temporaire neuf et retourne son chemin."""
         cleaned_url = self.validate_url(repo_url)
         tmp_root = Path(tempfile.mkdtemp(prefix="codecheck_repo_"))
+        try:
+            os.chmod(tmp_root, 0o755)
+        except OSError:
+            pass
         repo_dir = tmp_root / "repo"
 
         # Mode local:// pour pouvoir faire la demo meme si le Wi-Fi coupe en salle

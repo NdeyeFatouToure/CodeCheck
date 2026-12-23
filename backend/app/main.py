@@ -10,7 +10,7 @@ from sqlalchemy import inspect, select, text
 from app.api.routes import router as api_router
 from app.auth.routes import router as auth_router
 from app.auth.security import hash_password
-from app.config import ASSIGNMENTS_DIR, FRONTEND_ORIGIN
+from app.config import ASSIGNMENTS_DIR, DEMO_TEACHER_PASSWORD as CONFIG_DEMO_PASSWORD, FRONTEND_ORIGIN
 from app.db.database import SessionLocal, engine
 from app.db.models import Assignment, Base, ClassRoom, User
 
@@ -21,7 +21,7 @@ logging.basicConfig(
 logger = logging.getLogger("codecheck")
 
 DEMO_TEACHER_EMAIL = "prof@isi.sn"
-DEMO_TEACHER_PASSWORD = "CodeCheck2026!"
+DEMO_TEACHER_PASSWORD = CONFIG_DEMO_PASSWORD
 
 
 # Charge le compte prof de demo, la classe par defaut et les TP du dossier assignments/
@@ -64,6 +64,8 @@ def seed_default_assignments() -> None:
                 enonce_text = enonce_file.read_text(encoding="utf-8") if enonce_file.exists() else ""
 
                 existing_tp = db.get(Assignment, cfg["id"])
+                pub_cases_json = json.dumps(cfg.get("public_test_cases", []), ensure_ascii=False)
+                hid_cases_json = json.dumps(cfg.get("hidden_test_cases", []), ensure_ascii=False)
                 if existing_tp is None:
                     db.add(
                         Assignment(
@@ -80,11 +82,18 @@ def seed_default_assignments() -> None:
                             hidden_tests_path=str((tp_dir / "tests_caches").resolve()),
                             challenge_prompt=cfg["challenge_prompt"],
                             challenge_target_file=cfg["challenge_target_file"],
+                            public_test_cases_json=pub_cases_json,
+                            hidden_test_cases_json=hid_cases_json,
                         )
                     )
-                elif existing_tp.teacher_id is None:
-                    existing_tp.teacher_id = demo_teacher.id
-                    existing_tp.class_id = classroom.id
+                else:
+                    if existing_tp.teacher_id is None:
+                        existing_tp.teacher_id = demo_teacher.id
+                        existing_tp.class_id = classroom.id
+                    if (not existing_tp.public_test_cases_json or existing_tp.public_test_cases_json == "[]") and cfg.get("public_test_cases"):
+                        existing_tp.public_test_cases_json = pub_cases_json
+                    if (not existing_tp.hidden_test_cases_json or existing_tp.hidden_test_cases_json == "[]") and cfg.get("hidden_test_cases"):
+                        existing_tp.hidden_test_cases_json = hid_cases_json
         db.commit()
 
 
@@ -96,6 +105,10 @@ def _ensure_schema_columns() -> None:
     if "assignments" in tables:
         a_cols = {c["name"] for c in insp.get_columns("assignments")}
         with engine.begin() as conn:
+            if "public_test_cases_json" not in a_cols:
+                conn.execute(text("ALTER TABLE assignments ADD COLUMN public_test_cases_json TEXT NULL"))
+            if "hidden_test_cases_json" not in a_cols:
+                conn.execute(text("ALTER TABLE assignments ADD COLUMN hidden_test_cases_json TEXT NULL"))
             if "dependencies_json" not in a_cols:
                 conn.execute(text("ALTER TABLE assignments ADD COLUMN dependencies_json TEXT NULL"))
             if "docker_image" not in a_cols:
@@ -110,10 +123,26 @@ def _ensure_schema_columns() -> None:
         with engine.begin() as conn:
             if "challenge_started_at" not in s_cols:
                 conn.execute(text("ALTER TABLE submissions ADD COLUMN challenge_started_at DATETIME NULL"))
+            if "challenge_attempts" not in s_cols:
+                conn.execute(text("ALTER TABLE submissions ADD COLUMN challenge_attempts INTEGER DEFAULT 0"))
             if "files_snapshot_json" not in s_cols:
                 conn.execute(text("ALTER TABLE submissions ADD COLUMN files_snapshot_json TEXT NULL"))
             if "agent_trace_json" not in s_cols:
                 conn.execute(text("ALTER TABLE submissions ADD COLUMN agent_trace_json TEXT NULL"))
+            if "examiner_state_json" not in s_cols:
+                conn.execute(text("ALTER TABLE submissions ADD COLUMN examiner_state_json TEXT NULL"))
+
+            # Sous MySQL/MariaDB, agrandit les colonnes potentiellement volumineuses en LONGTEXT (> 64 Ko)
+            if engine.dialect.name == "mysql":
+                for col_name in (
+                    "source_code_snapshot",
+                    "files_snapshot_json",
+                    "tests_raw_json",
+                    "agent_trace_json",
+                    "examiner_state_json",
+                    "challenge_submitted_code",
+                ):
+                    conn.execute(text(f"ALTER TABLE submissions MODIFY COLUMN {col_name} LONGTEXT NULL"))
 
 
 # Initialise les tables MySQL et les donnees de depart au lancement du serveur

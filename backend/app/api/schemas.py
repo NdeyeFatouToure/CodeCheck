@@ -1,8 +1,16 @@
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 from pydantic import BaseModel, Field, field_validator
 
 SubmissionStatus = Literal["queued", "testing", "analyzing", "ready", "failed"]
+
+
+class TestCaseSpec(BaseModel):
+    name: str = ""
+    function: str = Field(min_length=1, max_length=120)
+    args: list[Any] = Field(default_factory=list)
+    expected: Any
+    is_exception: bool = False
 
 
 class AssignmentOut(BaseModel):
@@ -15,6 +23,8 @@ class AssignmentOut(BaseModel):
     description: str | None = None
     instructions: str | None = None
     challenge_prompt: str | None = None
+    public_test_cases: list[TestCaseSpec] = []
+    hidden_test_cases_count: int = 0
     dependencies: list[str] = []
     docker_image: str = "codecheck-runner:latest"
     image_status: str = "ready"
@@ -30,6 +40,8 @@ class AssignmentCreate(BaseModel):
     language: str = "python"
     challenge_target_file: str = "stats.py"
     challenge_prompt: str = ""
+    public_test_cases: list[TestCaseSpec] = Field(default_factory=list)
+    hidden_test_cases: list[TestCaseSpec] = Field(default_factory=list)
     dependencies: list[str] = Field(default_factory=list)
 
 
@@ -125,6 +137,8 @@ class ChallengeResponse(BaseModel):
     time_limit_seconds: int = 600
     remaining_seconds: int = 600
     expired: bool = False
+    attempts_used: int = 0
+    max_attempts: int = 3
 
 
 class ChallengeSubmit(BaseModel):
@@ -165,11 +179,97 @@ class AgentTraceItem(BaseModel):
     timestamp: str | None = None
 
 
+class ExaminerPendingQuestion(BaseModel):
+    id: str
+    proof_key: str
+    function: str
+    file: str
+    lineno: int = 1
+    question: str
+    choices: list[str] = []
+    free_text: bool = False
+    reason: str = ""
+    code_snippet: str = ""
+    start_lineno: int = 1
+
+
+class ExaminerHistoryItem(BaseModel):
+    id: str
+    function: str
+    file: str
+    lineno: int = 1
+    question: str
+    given: str
+    free_text: bool = False
+    free_text_note: str = ""
+    is_correct: bool | None = None
+    expected: str = ""
+    evidence: str | None = None
+    reason: str = ""
+
+
+class ExaminerStateResponse(BaseModel):
+    submission_id: str
+    status: Literal["in_progress", "concluded"]
+    step_count: int
+    max_steps: int
+    min_questions: int
+    questions_answered: int
+    pending_question: ExaminerPendingQuestion | None = None
+    history: list[ExaminerHistoryItem] = []
+    bilan: str = ""
+
+
+class ExaminerAnswerSubmit(BaseModel):
+    answer: str = Field(min_length=1, max_length=1000)
+    free_text_note: str = Field(default="", max_length=1000)
+
+
+class OralSheetPoint(BaseModel):
+    file: str
+    function: str
+    lineno: int = 1
+    evidence: str
+    issue: str
+    suggested_question: str
+
+
+class FreeTextAnswerItem(BaseModel):
+    function: str
+    lineno: int = 1
+    question: str
+    answer: str
+    note: str = ""
+    evidence: str | None = None
+
+
+class OralSheetOut(BaseModel):
+    duration_minutes: int = 2
+    summary: str
+    points: list[OralSheetPoint] = []
+    free_text_answers: list[FreeTextAnswerItem] = []
+
+
+class ClassMissedCase(BaseModel):
+    function: str
+    case: str
+    missed_count: int
+
+
+class ClassAnalyticsResponse(BaseModel):
+    total_submissions: int
+    completed_evaluations: int
+    average_score: float | None = None
+    oral_review_recommended_count: int
+    most_missed_cases: list[ClassMissedCase] = []
+
+
 class ReportResponse(BaseModel):
     report_id: str
     submission_id: str
     student_name: str
     status: SubmissionStatus = "ready"
+    evaluation_complete: bool = True
     error: str | None = None
     scores: ReportScores
     details: list[QuestionDetailReport]
@@ -179,6 +279,7 @@ class ReportResponse(BaseModel):
     teacher_validation: str | None = None
     teacher_note: str | None = None
     agent_trace: list[AgentTraceItem] = []
+    oral_sheet: OralSheetOut | None = None
 
 
 class CodeFileItem(BaseModel):

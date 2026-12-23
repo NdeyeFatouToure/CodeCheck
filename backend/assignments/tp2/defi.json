@@ -7,6 +7,73 @@
   "language": "python",
   "challenge_target_file": "panier.py",
   "challenge_prompt": "Modifiez la fonction total_panier(articles) pour qu'elle ignore les articles dont le prix est None ou négatif, et lève une ValueError si aucun article valide ne reste dans le panier.",
+  "public_test_cases": [
+    {
+      "name": "test_total_panier_normal",
+      "function": "total_panier",
+      "args": [[{"nom": "Cahier", "prix": 1500, "qte": 2}, {"nom": "Stylo", "prix": 500, "qte": 3}]],
+      "expected": "4500",
+      "is_exception": false
+    },
+    {
+      "name": "test_total_panier_vide",
+      "function": "total_panier",
+      "args": [[]],
+      "expected": "0",
+      "is_exception": false
+    },
+    {
+      "name": "test_appliquer_remise_valide",
+      "function": "appliquer_remise",
+      "args": [10000, 15],
+      "expected": "8500",
+      "is_exception": false
+    },
+    {
+      "name": "test_appliquer_remise_invalide",
+      "function": "appliquer_remise",
+      "args": [10000, 120],
+      "expected": "ValueError",
+      "is_exception": true
+    },
+    {
+      "name": "test_filtrer_budget",
+      "function": "filtrer_budget",
+      "args": [[{"nom": "Clavier", "prix": 12000}, {"nom": "Souris", "prix": 4500}, {"nom": "Câble", "prix": 2000}], 5000],
+      "expected": "['Souris', 'Câble']",
+      "is_exception": false
+    }
+  ],
+  "hidden_test_cases": [
+    {
+      "name": "test_defi_ignore_prix_none",
+      "function": "total_panier",
+      "args": [[{"nom": "Cahier", "prix": 1500, "qte": 2}, {"nom": "Erreur", "prix": null, "qte": 1}, {"nom": "Stylo", "prix": 500, "qte": 2}]],
+      "expected": "4000",
+      "is_exception": false
+    },
+    {
+      "name": "test_defi_ignore_prix_negatif",
+      "function": "total_panier",
+      "args": [[{"nom": "Livre", "prix": 3000, "qte": 1}, {"nom": "Bug", "prix": -500, "qte": 2}]],
+      "expected": "3000",
+      "is_exception": false
+    },
+    {
+      "name": "test_defi_tous_invalides_value_error",
+      "function": "total_panier",
+      "args": [[{"nom": "A", "prix": null, "qte": 1}, {"nom": "B", "prix": -100, "qte": 2}]],
+      "expected": "ValueError",
+      "is_exception": true
+    },
+    {
+      "name": "test_defi_liste_vide_value_error",
+      "function": "total_panier",
+      "args": [[]],
+      "expected": "ValueError",
+      "is_exception": true
+    }
+  ],
   "probes": [
     {
       "function": "total_panier",

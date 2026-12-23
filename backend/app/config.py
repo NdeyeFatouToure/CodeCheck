@@ -26,6 +26,7 @@ LLM_PROVIDER = os.getenv("LLM_PROVIDER", "fallback")
 # Configuration Sandbox Docker & Defi
 SANDBOX_TIMEOUT_SECONDS = int(os.getenv("SANDBOX_TIMEOUT_SECONDS", "30"))
 CHALLENGE_TIME_LIMIT_SECONDS = int(os.getenv("CHALLENGE_TIME_LIMIT_SECONDS", "600"))
+MAX_CHALLENGE_ATTEMPTS = int(os.getenv("MAX_CHALLENGE_ATTEMPTS", "3"))
 SANDBOX_DOCKER_IMAGE = os.getenv(
     "SANDBOX_DOCKER_IMAGE",
     os.getenv("DOCKER_IMAGE", "codecheck-runner:latest"),
@@ -39,6 +40,8 @@ GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 # Configuration Auth JWT & GitHub OAuth (etudiants via GitHub, profs via Email/Mot de passe)
 JWT_SECRET = os.getenv("JWT_SECRET", "codecheck-dev-secret-change-me-2026")
 JWT_EXPIRE_HOURS = int(os.getenv("JWT_EXPIRE_HOURS", "24"))
+TEACHER_INVITE_CODE = os.getenv("TEACHER_INVITE_CODE", "ISI-TEACHER-2026")
+DEMO_TEACHER_PASSWORD = os.getenv("DEMO_TEACHER_PASSWORD", "CodeCheck2026!")
 GITHUB_CLIENT_ID = os.getenv("GITHUB_CLIENT_ID", "")
 GITHUB_CLIENT_SECRET = os.getenv("GITHUB_CLIENT_SECRET", "")
 GITHUB_REDIRECT_URI = os.getenv(

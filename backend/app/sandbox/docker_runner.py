@@ -1,5 +1,6 @@
 import json
 import logging
+import os
 import re
 import shutil
 import subprocess
@@ -203,7 +204,17 @@ class DockerSandboxRunner:
         safe_name = _safe_filename(target_file)
         tmp_dir = Path(tempfile.mkdtemp(prefix="codecheck_challenge_"))
         try:
-            (tmp_dir / safe_name).write_text(modified_code, encoding="utf-8")
+            # Sous Linux, mkdtemp cree un dossier 0700 illisible par --user 1000:1000 dans Docker
+            try:
+                os.chmod(tmp_dir, 0o755)
+            except OSError:
+                pass
+            target_path = tmp_dir / safe_name
+            target_path.write_text(modified_code, encoding="utf-8")
+            try:
+                os.chmod(target_path, 0o644)
+            except OSError:
+                pass
             container_name = f"codecheck-chal-{uuid.uuid4().hex[:10]}"
             inner_cmd = (
                 "pytest /tests -q --tb=no --json-report --json-report-file=/tmp/report.json >/dev/null 2>&1; "
@@ -234,11 +245,14 @@ class DockerSandboxRunner:
             shutil.rmtree(tmp_dir, ignore_errors=True)
 
     def run_probe(self, repo_dir: Path, target_file: str, func_name: str, args: list) -> dict:
-        """Appelle une fonction de l'etudiant dans Docker pour calculer la vraie reponse QLC."""
+        """Appelle une fonction de l'etudiant dans Docker pour calculer la vraie reponse QLC/cas serveur."""
         safe_name = _safe_filename(target_file)
         container_name = f"codecheck-probe-{uuid.uuid4().hex[:10]}"
+        nonce_marker = f"___CC_PROBE_{uuid.uuid4().hex}___"
         args_json = json.dumps(args)
-        cmd = self._base_docker_cmd(container_name, repo_dir) + [
+        base_cmd = self._base_docker_cmd(container_name, repo_dir)
+        # Injecte le marqueur aleatoire avant le nom de l'image Docker
+        cmd = base_cmd[:-1] + ["-e", f"CODECHECK_PROBE_MARKER={nonce_marker}", base_cmd[-1]] + [
             "python",
             "/opt/codecheck/probe.py",
             f"/workspace/{safe_name}",
@@ -258,7 +272,8 @@ class DockerSandboxRunner:
                 "evidence": f"{func_name}({args_display}) -> TimeoutError",
             }
 
-        if PROBE_MARKER not in stdout:
+        active_marker = nonce_marker if nonce_marker in stdout else PROBE_MARKER
+        if active_marker not in stdout:
             return {
                 "ok": False,
                 "value": None,
@@ -266,7 +281,7 @@ class DockerSandboxRunner:
                 "evidence": f"{func_name}({args_display}) -> SandboxError",
             }
 
-        raw_json = stdout.split(PROBE_MARKER, 1)[1].strip().splitlines()[0]
+        raw_json = stdout.split(active_marker, 1)[1].strip().splitlines()[0]
         parsed = json.loads(raw_json)
         outcome = parsed["value"] if parsed.get("ok") else parsed.get("exception")
         parsed["evidence"] = f"{func_name}({args_display}) -> {outcome}"

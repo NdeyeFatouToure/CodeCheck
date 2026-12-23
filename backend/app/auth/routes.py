@@ -1,3 +1,4 @@
+import hmac
 import logging
 import re
 import urllib.parse
@@ -30,6 +31,7 @@ class TeacherRegisterRequest(BaseModel):
     full_name: str = Field(min_length=2, max_length=120)
     email: str = Field(min_length=5, max_length=180)
     password: str = Field(min_length=6, max_length=128)
+    invite_code: str = Field(default="", max_length=80)
     class_code: str | None = Field(default=None, max_length=40)
     class_name: str | None = Field(default=None, max_length=160)
 
@@ -72,9 +74,16 @@ def _serialize_user(user: User) -> UserPublic:
     )
 
 
-# Inscription enseignant (email + mot de passe + creation optionnelle d'une classe)
+# Inscription enseignant protegee par code d'invitation (empeche un etudiant de se creer un compte prof)
 @router.post("/register", response_model=AuthTokenResponse)
 def register_teacher(payload: TeacherRegisterRequest, db: Session = Depends(get_db)):
+    expected_code = (config.TEACHER_INVITE_CODE or "").strip()
+    if not expected_code or not hmac.compare_digest(payload.invite_code.strip(), expected_code):
+        raise HTTPException(
+            status_code=403,
+            detail="Code d'invitation enseignant invalide ou manquant. Demandez le code à l'administration.",
+        )
+
     email_norm = payload.email.strip().lower()
     if "@" not in email_norm:
         raise HTTPException(status_code=400, detail="Adresse email invalide.")
