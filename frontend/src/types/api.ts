@@ -144,6 +144,8 @@ export interface ChallengeResponse {
   time_limit_seconds?: number;
   remaining_seconds?: number;
   expired?: boolean;
+  attempts_used?: number;
+  max_attempts?: number;
 }
 
 export interface ChallengeResult {
@@ -185,6 +187,7 @@ export interface ReportResponse {
   submission_id: string;
   student_name: string;
   status?: SubmissionStatus;
+  evaluation_complete?: boolean;
   error?: string | null;
   scores: ReportScores;
   details: QuestionDetailReport[];

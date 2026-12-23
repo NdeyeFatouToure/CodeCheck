@@ -128,9 +128,30 @@ class OrchestratorAgent:
                 db.commit()
                 logger.info("Submission %s ready (%d questions)", sub.id, len(generated))
 
+            except PermissionError as exc:
+                msg = str(exc) or "Fichier ou lien symbolique interdit dans le dépôt."
+                logger.warning("Securite depot pour %s : %s", submission_id, msg)
+                db.rollback()
+                sub = db.get(Submission, submission_id)
+                if sub and sub.status not in {"ready", "failed"}:
+                    record_agent_trace(
+                        sub,
+                        AgentStepTrace(
+                            agent=self.sandbox_agent.name,
+                            role=self.sandbox_agent.role,
+                            action="checkout_and_capture",
+                            status="error",
+                            duration_ms=0,
+                            summary=msg,
+                        ),
+                    )
+                    transition_status(sub, "failed", msg)
+                    db.commit()
             except RepoFetchError as exc:
                 logger.warning("Depot inaccessible pour %s : %s", submission_id, exc)
-                if sub.status not in {"ready", "failed"}:
+                db.rollback()
+                sub = db.get(Submission, submission_id)
+                if sub and sub.status not in {"ready", "failed"}:
                     record_agent_trace(
                         sub,
                         AgentStepTrace(
@@ -146,7 +167,9 @@ class OrchestratorAgent:
                     db.commit()
             except FileNotFoundError as exc:
                 logger.warning("Fichier cible manquant pour %s : %s", submission_id, exc)
-                if sub.status not in {"ready", "failed"}:
+                db.rollback()
+                sub = db.get(Submission, submission_id)
+                if sub and sub.status not in {"ready", "failed"}:
                     record_agent_trace(
                         sub,
                         AgentStepTrace(
@@ -163,7 +186,9 @@ class OrchestratorAgent:
             except SyntaxError as exc:
                 msg = f"Erreur de syntaxe Python ligne {exc.lineno or '?'} : {exc.msg}"
                 logger.warning("Erreur de syntaxe Python pour %s : %s", submission_id, msg)
-                if sub.status not in {"ready", "failed"}:
+                db.rollback()
+                sub = db.get(Submission, submission_id)
+                if sub and sub.status not in {"ready", "failed"}:
                     record_agent_trace(
                         sub,
                         AgentStepTrace(
@@ -179,7 +204,10 @@ class OrchestratorAgent:
                     db.commit()
             except Exception as exc:
                 logger.exception("Erreur pipeline pour la soumission %s", submission_id)
-                if sub.status not in {"ready", "failed"}:
+                # Toujours annuler la transaction en erreur (ex. SQL) avant d'enregistrer l'etat failed
+                db.rollback()
+                sub = db.get(Submission, submission_id)
+                if sub and sub.status not in {"ready", "failed"}:
                     transition_status(sub, "failed", f"Erreur interne contrôlée : {exc}")
                     db.commit()
             finally:

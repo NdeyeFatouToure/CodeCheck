@@ -17,24 +17,36 @@ _MAX_FILE_BYTES = 65_536
 def capture_repo_files(repo_dir: Path) -> list[dict]:
     """Capture les fichiers texte du depot clone pour l'inspection manuelle du prof.
 
-    Execute juste apres le clone (avant les tests) afin que meme un code qui plante
-    ou boucle a l'infini reste 100% consultable par l'enseignant.
+    Securite : ignore strictement tout lien symbolique et tout fichier resolu hors du depot
+    (bloque les attaques du type `stats.py -> /.../backend/.env`).
     """
     captured: list[dict] = []
     if not repo_dir.exists() or not repo_dir.is_dir():
         return captured
 
+    repo_root = repo_dir.resolve()
     for path in sorted(repo_dir.rglob("*")):
         if len(captured) >= _MAX_FILES:
             break
         if any(part in _SKIP_DIRS for part in path.parts):
             continue
+        # Bloque les liens symboliques (fichier ou dossier parent)
+        if path.is_symlink():
+            continue
+        if any(parent.is_symlink() for parent in path.parents if parent != repo_dir and repo_dir in parent.parents):
+            continue
         if not path.is_file():
+            continue
+        try:
+            resolved = path.resolve(strict=True)
+            if not resolved.is_relative_to(repo_root):
+                continue
+        except OSError:
             continue
         if path.suffix.lower() not in _ALLOWED_EXTENSIONS:
             continue
         try:
-            raw = path.read_bytes()
+            raw = resolved.read_bytes()
             if len(raw) > _MAX_FILE_BYTES:
                 content = raw[:_MAX_FILE_BYTES].decode("utf-8", errors="replace") + "\n# ... (tronqué)"
             else:

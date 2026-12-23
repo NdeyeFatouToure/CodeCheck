@@ -1,6 +1,10 @@
 from datetime import datetime, timezone
 from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy.dialects.mysql import LONGTEXT
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+# LONGTEXT sous MySQL/MariaDB (evite la troncature a 64 Ko sur les gros depots), Text sous SQLite
+LONG_TEXT = Text().with_variant(LONGTEXT, "mysql")
 
 
 def utcnow() -> datetime:
@@ -85,18 +89,19 @@ class Submission(Base):
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     # On garde une copie du fichier cible pour l'afficher dans l'editeur du defi
-    source_code_snapshot: Mapped[str | None] = mapped_column(Text, nullable=True)
+    source_code_snapshot: Mapped[str | None] = mapped_column(LONG_TEXT, nullable=True)
     # Snapshot multi-fichiers capture avant les tests pour inspection manuelle par le prof
-    files_snapshot_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    files_snapshot_json: Mapped[str | None] = mapped_column(LONG_TEXT, nullable=True)
     # Journal structure des etapes du systeme multi-agent
-    agent_trace_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    agent_trace_json: Mapped[str | None] = mapped_column(LONG_TEXT, nullable=True)
 
     tests_passed: Mapped[int] = mapped_column(Integer, default=0)
     tests_total: Mapped[int] = mapped_column(Integer, default=0)
-    tests_raw_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    tests_raw_json: Mapped[str | None] = mapped_column(LONG_TEXT, nullable=True)
 
-    challenge_submitted_code: Mapped[str | None] = mapped_column(Text, nullable=True)
+    challenge_submitted_code: Mapped[str | None] = mapped_column(LONG_TEXT, nullable=True)
     challenge_started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    challenge_attempts: Mapped[int] = mapped_column(Integer, default=0)
     challenge_passed: Mapped[int] = mapped_column(Integer, default=0)
     challenge_total: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

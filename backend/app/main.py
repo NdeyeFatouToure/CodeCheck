@@ -10,7 +10,7 @@ from sqlalchemy import inspect, select, text
 from app.api.routes import router as api_router
 from app.auth.routes import router as auth_router
 from app.auth.security import hash_password
-from app.config import ASSIGNMENTS_DIR, FRONTEND_ORIGIN
+from app.config import ASSIGNMENTS_DIR, DEMO_TEACHER_PASSWORD as CONFIG_DEMO_PASSWORD, FRONTEND_ORIGIN
 from app.db.database import SessionLocal, engine
 from app.db.models import Assignment, Base, ClassRoom, User
 
@@ -21,7 +21,7 @@ logging.basicConfig(
 logger = logging.getLogger("codecheck")
 
 DEMO_TEACHER_EMAIL = "prof@isi.sn"
-DEMO_TEACHER_PASSWORD = "CodeCheck2026!"
+DEMO_TEACHER_PASSWORD = CONFIG_DEMO_PASSWORD
 
 
 # Charge le compte prof de demo, la classe par defaut et les TP du dossier assignments/
@@ -110,10 +110,23 @@ def _ensure_schema_columns() -> None:
         with engine.begin() as conn:
             if "challenge_started_at" not in s_cols:
                 conn.execute(text("ALTER TABLE submissions ADD COLUMN challenge_started_at DATETIME NULL"))
+            if "challenge_attempts" not in s_cols:
+                conn.execute(text("ALTER TABLE submissions ADD COLUMN challenge_attempts INTEGER DEFAULT 0"))
             if "files_snapshot_json" not in s_cols:
                 conn.execute(text("ALTER TABLE submissions ADD COLUMN files_snapshot_json TEXT NULL"))
             if "agent_trace_json" not in s_cols:
                 conn.execute(text("ALTER TABLE submissions ADD COLUMN agent_trace_json TEXT NULL"))
+
+            # Sous MySQL/MariaDB, agrandit les colonnes potentiellement volumineuses en LONGTEXT (> 64 Ko)
+            if engine.dialect.name == "mysql":
+                for col_name in (
+                    "source_code_snapshot",
+                    "files_snapshot_json",
+                    "tests_raw_json",
+                    "agent_trace_json",
+                    "challenge_submitted_code",
+                ):
+                    conn.execute(text(f"ALTER TABLE submissions MODIFY COLUMN {col_name} LONGTEXT NULL"))
 
 
 # Initialise les tables MySQL et les donnees de depart au lancement du serveur

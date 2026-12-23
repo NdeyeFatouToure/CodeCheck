@@ -52,6 +52,10 @@ class ASTQuestionAgent:
         )
         duration_ms = int((time.perf_counter() - t0) * 1000)
         fn_names = ", ".join(f["name"] for f in functions[:4])
+        actually_used_llm = (
+            type(self.llm).__name__ == "GeminiLLMClient"
+            and bool(getattr(self.llm, "api_key", ""))
+        )
         trace = AgentStepTrace(
             agent=self.name,
             role=self.role,
@@ -62,6 +66,6 @@ class ASTQuestionAgent:
                 f"{len(functions)} fonction(s) analysée(s) ({fn_names}) ; "
                 f"{len(questions)} questions QLC générées avec réponses prouvées par exécution."
             ),
-            uses_llm=True,
+            uses_llm=actually_used_llm,
         )
         return questions, trace

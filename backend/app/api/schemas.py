@@ -125,6 +125,8 @@ class ChallengeResponse(BaseModel):
     time_limit_seconds: int = 600
     remaining_seconds: int = 600
     expired: bool = False
+    attempts_used: int = 0
+    max_attempts: int = 3
 
 
 class ChallengeSubmit(BaseModel):
@@ -170,6 +172,7 @@ class ReportResponse(BaseModel):
     submission_id: str
     student_name: str
     status: SubmissionStatus = "ready"
+    evaluation_complete: bool = True
     error: str | None = None
     scores: ReportScores
     details: list[QuestionDetailReport]

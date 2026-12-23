@@ -26,6 +26,8 @@ import type { ReportResponse, TeacherDecision } from "../types/api";
 import "./RapportPage.css";
 
 const FLAG_LABELS: Record<string, string> = {
+  evaluation_in_progress:
+    "Évaluation en cours : terminez les questions et le défi pour obtenir le bilan complet",
   tests_ok_but_low_understanding:
     "Écart constaté entre la réussite des tests et la compréhension démontrée (échange oral conseillé)",
   no_tests_executed: "Aucun test automatique n'a pu être exécuté",
@@ -343,8 +345,17 @@ function RapportPage() {
                         {item.target.lineno})
                       </h3>
                       <p>
-                        Réponse donnée : <strong>{item.given || "Non répondue"}</strong>{" "}
-                        | Réponse attendue : <strong>{item.expected}</strong>
+                        Réponse donnée :{" "}
+                        <strong>{item.given || "Non répondue"}</strong>
+                        {item.expected ? (
+                          <>
+                            {" "}
+                            | Réponse attendue :{" "}
+                            <strong>{item.expected}</strong>
+                          </>
+                        ) : (
+                          " | Corrigé masqué tant que la question n'est pas répondue"
+                        )}
                       </p>
                       {item.evidence && (
                         <p>

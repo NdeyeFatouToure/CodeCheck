@@ -5,7 +5,7 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -34,16 +34,17 @@ from app.api.schemas import (
     SubmissionStateResponse,
     TeacherValidationRequest,
 )
-from app.auth.security import get_optional_user, require_teacher
+from app.auth.security import get_optional_user, require_teacher, require_user
 from app.config import (
     ASSIGNMENTS_DIR,
     CHALLENGE_TIME_LIMIT_SECONDS,
+    MAX_CHALLENGE_ATTEMPTS,
     SANDBOX_DOCKER_IMAGE,
-    TEACHER_PIN,
 )
 from app.db.database import get_db
 from app.db.models import Answer, Assignment, ClassRoom, Question, Report, Submission, User
 from app.orchestrator import get_language_adapter, get_llm_client, process_submission_pipeline
+from app.reports.builder import is_evaluation_complete
 from app.sandbox.image_builder import (
     DependencyValidationError,
     build_assignment_image,
@@ -236,12 +237,12 @@ def create_submission(
     return SubmissionCreated(submission_id=sub_id, status="queued")
 
 
-# Vue enseignant : liste les soumissions (isolation par classe/enseignant si connecte en JWT)
+# Vue protegee : liste les soumissions (strictement authentifiee — isolation par enseignant ou etudiant)
 @router.get("/submissions", response_model=list[SubmissionListItem])
 def list_submissions(
     assignment_id: str | None = Query(default=None, description="Filtre par code TP"),
     class_code: str | None = Query(default=None, description="Filtre par code classe"),
-    current_user: User | None = Depends(get_optional_user),
+    current_user: User = Depends(require_user),
     db: Session = Depends(get_db),
 ):
     stmt = select(Submission, Assignment).join(
@@ -253,12 +254,13 @@ def list_submissions(
     if class_code:
         stmt = stmt.where(Assignment.class_code == class_code)
 
-    # Isolation multi-enseignants et etudiants
-    if current_user is not None:
-        if current_user.role == "teacher":
-            stmt = stmt.where(Assignment.teacher_id == current_user.id)
-        elif current_user.role == "student":
-            stmt = stmt.where(Submission.student_id == current_user.id)
+    # Isolation stricte multi-enseignants et etudiants
+    if current_user.role == "teacher":
+        stmt = stmt.where(Assignment.teacher_id == current_user.id)
+    elif current_user.role == "student":
+        stmt = stmt.where(Submission.student_id == current_user.id)
+    else:
+        raise HTTPException(status_code=403, detail="Rôle non autorisé.")
 
     rows = db.execute(stmt).all()
 
@@ -305,30 +307,20 @@ def get_submission(submission_id: str, db: Session = Depends(get_db)):
     )
 
 
-# Inspection manuelle du code clone de l'etudiant (STRICTEMENT reservee a l'enseignant)
+# Inspection manuelle du code clone de l'etudiant (STRICTEMENT reservee a l'enseignant connecte)
 # Fonctionne aussi pour les soumissions en echec (failed / erreur syntaxe / timeout) !
 @router.get("/submissions/{submission_id}/files", response_model=SubmissionFilesResponse)
 def get_submission_files(
     submission_id: str,
-    x_teacher_pin: str | None = Header(default=None),
-    current_user: User | None = Depends(get_optional_user),
+    teacher: User = Depends(require_teacher),
     db: Session = Depends(get_db),
 ):
-    is_teacher_jwt = current_user is not None and current_user.role == "teacher"
-    is_valid_pin = x_teacher_pin is not None and x_teacher_pin == TEACHER_PIN
-
-    if not is_teacher_jwt and not is_valid_pin:
-        raise HTTPException(
-            status_code=403,
-            detail="Accès réservé à l'enseignant pour l'inspection du code étudiant.",
-        )
-
     sub = db.get(Submission, submission_id)
     if not sub:
         raise HTTPException(status_code=404, detail="Soumission introuvable.")
 
     assignment = db.get(Assignment, sub.assignment_id)
-    if is_teacher_jwt and assignment and assignment.teacher_id and assignment.teacher_id != current_user.id:
+    if assignment and assignment.teacher_id and assignment.teacher_id != teacher.id:
         raise HTTPException(
             status_code=403,
             detail="Vous ne pouvez inspecter que le code des TP de vos propres classes.",
@@ -512,10 +504,12 @@ def get_challenge(submission_id: str, db: Session = Depends(get_db)):
         time_limit_seconds=CHALLENGE_TIME_LIMIT_SECONDS,
         remaining_seconds=remaining,
         expired=(remaining <= 0),
+        attempts_used=sub.challenge_attempts or 0,
+        max_attempts=MAX_CHALLENGE_ATTEMPTS,
     )
 
 
-# Soumission du code modifie -> ChallengeEvaluatorAgent lance les tests caches (sans fuite de logs)
+# Soumission du code modifie -> exige l'ouverture prealable du defi + limite les essais + lance tests caches
 @router.post("/submissions/{submission_id}/challenge", response_model=ChallengeResult)
 def submit_challenge(submission_id: str, payload: ChallengeSubmit, db: Session = Depends(get_db)):
     sub = db.get(Submission, submission_id)
@@ -524,13 +518,25 @@ def submit_challenge(submission_id: str, payload: ChallengeSubmit, db: Session =
     if sub.status != "ready":
         raise HTTPException(status_code=409, detail=f"Soumission non prête (statut : {sub.status}).")
 
-    if sub.challenge_started_at is not None:
-        remaining = _compute_challenge_remaining_seconds(sub.challenge_started_at)
-        if remaining <= 0:
-            raise HTTPException(
-                status_code=409,
-                detail="Le temps imparti pour le défi de modification est écoulé.",
-            )
+    if sub.challenge_started_at is None:
+        raise HTTPException(
+            status_code=409,
+            detail="Vous devez d'abord ouvrir le défi afin de démarrer le chronomètre avant de soumettre votre code.",
+        )
+
+    remaining = _compute_challenge_remaining_seconds(sub.challenge_started_at)
+    if remaining <= 0:
+        raise HTTPException(
+            status_code=409,
+            detail="Le temps imparti pour le défi de modification est écoulé.",
+        )
+
+    attempts = sub.challenge_attempts or 0
+    if attempts >= MAX_CHALLENGE_ATTEMPTS:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Nombre maximal de tentatives atteint ({MAX_CHALLENGE_ATTEMPTS}/{MAX_CHALLENGE_ATTEMPTS}) pour ce défi.",
+        )
 
     assignment = db.get(Assignment, sub.assignment_id)
     if not assignment:
@@ -551,6 +557,7 @@ def submit_challenge(submission_id: str, payload: ChallengeSubmit, db: Session =
     passed_count = res.get("passed", 0)
     total_count = res.get("total", 0)
     sub.challenge_submitted_code = payload.code
+    sub.challenge_attempts = attempts + 1
     sub.challenge_passed = passed_count
     sub.challenge_total = total_count
     record_agent_trace(sub, trace)
@@ -563,35 +570,57 @@ def submit_challenge(submission_id: str, payload: ChallengeSubmit, db: Session =
     )
 
 
-# Genere et renvoie le rapport complet via DiagnosticScoringAgent (fonctionne aussi pour failed)
+# Genere et renvoie le rapport complet (masque strictement expected & evidence avant reponse de l'etudiant !)
 @router.get("/submissions/{submission_id}/report", response_model=ReportResponse)
-def get_report(submission_id: str, db: Session = Depends(get_db)):
+def get_report(
+    submission_id: str,
+    current_user: User | None = Depends(get_optional_user),
+    db: Session = Depends(get_db),
+):
     sub = db.get(Submission, submission_id)
     if not sub:
         raise HTTPException(status_code=404, detail="Soumission introuvable.")
 
+    assignment = db.get(Assignment, sub.assignment_id)
+    is_owning_teacher = bool(
+        current_user is not None
+        and current_user.role == "teacher"
+        and (not assignment or not assignment.teacher_id or assignment.teacher_id == current_user.id)
+    )
+    if current_user is not None and current_user.role == "teacher" and not is_owning_teacher:
+        raise HTTPException(
+            status_code=403,
+            detail="Ce rapport n'appartient pas à vos classes.",
+        )
+
     diagnostic_agent = DiagnosticScoringAgent(get_llm_client())
     report = diagnostic_agent.build_report(db, sub)
-    details = [
-        QuestionDetailReport(
-            question_id=q.id,
-            target=QuestionTarget(
-                file=q.target_file, function=q.target_function, lineno=q.target_lineno
-            ),
-            correct=bool(q.answer.is_correct) if q.answer else False,
-            expected=q.correct_answer,
-            given=q.answer.given_answer if q.answer else "",
-            evidence=q.execution_evidence,
-            computed_by=q.computed_by,
+    complete = is_evaluation_complete(sub)
+
+    details: list[QuestionDetailReport] = []
+    for q in sub.questions:
+        answered = q.answer is not None
+        reveal_solution = is_owning_teacher or answered
+        details.append(
+            QuestionDetailReport(
+                question_id=q.id,
+                target=QuestionTarget(
+                    file=q.target_file, function=q.target_function, lineno=q.target_lineno
+                ),
+                correct=bool(q.answer.is_correct) if answered else False,
+                expected=q.correct_answer if reveal_solution else "",
+                given=q.answer.given_answer if answered else "",
+                evidence=q.execution_evidence if reveal_solution else None,
+                computed_by=q.computed_by,
+            )
         )
-        for q in sub.questions
-    ]
 
     return ReportResponse(
         report_id=report.id,
         submission_id=sub.id,
         student_name=sub.student_name,
         status=sub.status,
+        evaluation_complete=complete,
         error=sub.error_message,
         scores=ReportScores(
             tests=report.score_tests,
@@ -605,36 +634,25 @@ def get_report(submission_id: str, db: Session = Depends(get_db)):
         flags=json.loads(report.flags_json),
         teacher_validation=report.teacher_validation,
         teacher_note=report.teacher_note,
-        agent_trace=_parse_agent_trace(sub.agent_trace_json),
+        agent_trace=_parse_agent_trace(sub.agent_trace_json) if is_owning_teacher else [],
     )
 
 
-# Validation finale reservee au prof (JWT enseignant OU header X-Teacher-Pin)
+# Validation finale strictement reservee a l'enseignant proprietaire (JWT uniquement, PIN supprime)
 @router.post("/reports/{report_id}/validate")
 def validate_report(
     report_id: str,
     payload: TeacherValidationRequest,
-    x_teacher_pin: str | None = Header(default=None),
-    current_user: User | None = Depends(get_optional_user),
+    teacher: User = Depends(require_teacher),
     db: Session = Depends(get_db),
 ):
-    is_teacher_jwt = current_user is not None and current_user.role == "teacher"
-    is_valid_pin = x_teacher_pin is not None and x_teacher_pin == TEACHER_PIN
-
-    if not is_teacher_jwt and not is_valid_pin:
-        raise HTTPException(
-            status_code=403,
-            detail="Accès réservé à l'enseignant (JWT enseignant ou header X-Teacher-Pin valide requis).",
-        )
-
     report = db.get(Report, report_id)
     if not report:
         raise HTTPException(status_code=404, detail="Rapport introuvable.")
 
-    # Si l'enseignant est connecte en JWT, on verifie que le TP lui appartient bien
-    if is_teacher_jwt and report.submission:
+    if report.submission:
         assignment = db.get(Assignment, report.submission.assignment_id)
-        if assignment and assignment.teacher_id and assignment.teacher_id != current_user.id:
+        if assignment and assignment.teacher_id and assignment.teacher_id != teacher.id:
             raise HTTPException(
                 status_code=403,
                 detail="Vous ne pouvez valider que les rapports des TP de vos propres classes.",

@@ -33,13 +33,14 @@ def test_teacher_login_and_isolation_and_assignment_creation():
         )
         assert bad_login.status_code == 401
 
-        # 3. Inscription d'un second enseignant avec sa propre classe
+        # 3. Inscription d'un second enseignant avec code d'invitation valide
         reg_res = client.post(
             "/api/auth/register",
             json={
                 "full_name": "Prof. Ndiaye",
                 "email": "ndiaye@isi.sn",
                 "password": "SuperPassword123",
+                "invite_code": config.TEACHER_INVITE_CODE,
                 "class_code": "M1GL-ISI",
                 "class_name": "Master 1 Genie Logiciel",
             },

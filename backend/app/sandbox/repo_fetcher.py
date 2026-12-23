@@ -50,6 +50,10 @@ class RepoFetcher:
         """Clone le depot dans un dossier temporaire neuf et retourne son chemin."""
         cleaned_url = self.validate_url(repo_url)
         tmp_root = Path(tempfile.mkdtemp(prefix="codecheck_repo_"))
+        try:
+            os.chmod(tmp_root, 0o755)
+        except OSError:
+            pass
         repo_dir = tmp_root / "repo"
 
         # Mode local:// pour pouvoir faire la demo meme si le Wi-Fi coupe en salle

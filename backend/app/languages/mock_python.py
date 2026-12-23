@@ -1,17 +1,31 @@
 from pathlib import Path
 
 from app.config import DEMO_REPOS_DIR
+from app.sandbox.repo_fetcher import ALLOWED_LOCAL_DEMOS, RepoFetchError
 
 
-# Version simulee pour tester toute l'API sans avoir encore lance Docker
+# Mode simulation strict : autorise UNIQUEMENT les 3 depots locaux de demo
+# (local://bon, local://copie_ia, local://casse). Toute autre URL est refusee
+# pour eviter de renvoyer de faux resultats sur un depot GitHub reel ou inexistant.
 class MockPythonAdapter:
     def checkout_repo(self, repo_url: str) -> Path:
-        lower = repo_url.lower()
-        if "casse" in lower:
-            return DEMO_REPOS_DIR / "casse"
-        if "copie_ia" in lower:
-            return DEMO_REPOS_DIR / "copie_ia"
-        return DEMO_REPOS_DIR / "bon"
+        cleaned = repo_url.strip()
+        if not cleaned.startswith("local://"):
+            raise RepoFetchError(
+                "Mode simulation actif (LANGUAGE_ADAPTER=mock) : seuls les dépôts de démo "
+                "local://bon, local://copie_ia et local://casse sont autorisés. "
+                "Activez LANGUAGE_ADAPTER=docker pour analyser un vrai dépôt GitHub."
+            )
+        demo_name = cleaned.removeprefix("local://").strip("/")
+        if demo_name not in ALLOWED_LOCAL_DEMOS:
+            raise RepoFetchError(
+                f"Dépôt local de démo inconnu : `{demo_name}`. "
+                f"Valeurs autorisées : {', '.join(sorted(ALLOWED_LOCAL_DEMOS))}."
+            )
+        demo_path = DEMO_REPOS_DIR / demo_name
+        if not demo_path.exists():
+            raise RepoFetchError(f"Dépôt local de démo introuvable : {demo_name}")
+        return demo_path
 
     def cleanup_repo(self, repo_dir: Path | None) -> None:
         # En mode mock on pointe sur demo_repos/ : on ne supprime rien
@@ -19,9 +33,11 @@ class MockPythonAdapter:
 
     def fetch_source_snapshot(self, repo_dir: Path, target_file: str) -> str:
         demo_file = repo_dir / Path(target_file).name
-        if demo_file.exists():
-            return demo_file.read_text(encoding="utf-8")
-        return "def moyenne(notes):\n    return sum(notes) / len(notes)\n"
+        if not demo_file.exists():
+            raise FileNotFoundError(
+                f"Fichier `{target_file}` introuvable dans le dépôt de démo `{repo_dir.name}`."
+            )
+        return demo_file.read_text(encoding="utf-8")
 
     def run_tests(self, repo_dir: Path, tests_dir: Path) -> dict:
         if repo_dir.name == "casse":

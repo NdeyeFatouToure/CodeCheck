@@ -41,11 +41,12 @@ function EnseignantPage() {
   const { user, signInTeacher, signUpTeacher, logout } = useAuth();
   const isTeacher = user?.role === "teacher";
 
-  // Formulaire de connexion / inscription enseignant
+  // Formulaire de connexion / inscription enseignant (aucun identifiant prerempli)
   const [mode, setMode] = useState<"login" | "register">("login");
-  const [email, setEmail] = useState("prof@isi.sn");
-  const [password, setPassword] = useState("CodeCheck2026!");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
+  const [inviteCode, setInviteCode] = useState("");
   const [classCode, setClassCode] = useState("");
   const [authError, setAuthError] = useState("");
   const [authLoading, setAuthLoading] = useState(false);
@@ -103,6 +104,7 @@ function EnseignantPage() {
           full_name: fullName.trim(),
           email: email.trim(),
           password,
+          invite_code: inviteCode.trim(),
           class_code: classCode.trim() || undefined,
         });
       }
@@ -195,6 +197,24 @@ function EnseignantPage() {
                   />
 
                   <label style={{ fontWeight: 600, fontSize: "14px" }}>
+                    Code d'invitation enseignant
+                  </label>
+                  <input
+                    type="password"
+                    placeholder="Code fourni par l'établissement"
+                    value={inviteCode}
+                    onChange={(e) => setInviteCode(e.target.value)}
+                    required
+                    style={{
+                      padding: "11px",
+                      border: "1px solid var(--bordure)",
+                      borderRadius: "8px",
+                      background: "var(--fond-secondaire)",
+                      color: "var(--texte)",
+                    }}
+                  />
+
+                  <label style={{ fontWeight: 600, fontSize: "14px" }}>
                     Code de classe (ex. L3GL-ISI)
                   </label>
                   <input
@@ -263,19 +283,6 @@ function EnseignantPage() {
                     ? "Se connecter à l'espace enseignant"
                     : "Créer mon compte enseignant"}
               </button>
-
-              {mode === "login" && (
-                <p
-                  style={{
-                    fontSize: "12px",
-                    color: "var(--texte-secondaire)",
-                    margin: 0,
-                  }}
-                >
-                  Compte démo pré-rempli : <code>prof@isi.sn</code> /{" "}
-                  <code>CodeCheck2026!</code>
-                </p>
-              )}
             </form>
           </section>
         ) : (

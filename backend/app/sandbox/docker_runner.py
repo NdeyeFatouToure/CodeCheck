@@ -1,5 +1,6 @@
 import json
 import logging
+import os
 import re
 import shutil
 import subprocess
@@ -203,7 +204,17 @@ class DockerSandboxRunner:
         safe_name = _safe_filename(target_file)
         tmp_dir = Path(tempfile.mkdtemp(prefix="codecheck_challenge_"))
         try:
-            (tmp_dir / safe_name).write_text(modified_code, encoding="utf-8")
+            # Sous Linux, mkdtemp cree un dossier 0700 illisible par --user 1000:1000 dans Docker
+            try:
+                os.chmod(tmp_dir, 0o755)
+            except OSError:
+                pass
+            target_path = tmp_dir / safe_name
+            target_path.write_text(modified_code, encoding="utf-8")
+            try:
+                os.chmod(target_path, 0o644)
+            except OSError:
+                pass
             container_name = f"codecheck-chal-{uuid.uuid4().hex[:10]}"
             inner_cmd = (
                 "pytest /tests -q --tb=no --json-report --json-report-file=/tmp/report.json >/dev/null 2>&1; "

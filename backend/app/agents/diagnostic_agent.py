@@ -28,6 +28,11 @@ class DiagnosticScoringAgent:
         if not existed_before:
             flags = json.loads(report.flags_json or "[]")
             flag_txt = f" | signaux : {', '.join(flags)}" if flags else " | aucun écart détecté"
+            actually_used_llm = (
+                "evaluation_in_progress" not in flags
+                and type(self.llm).__name__ == "GeminiLLMClient"
+                and bool(getattr(self.llm, "api_key", ""))
+            )
             trace = AgentStepTrace(
                 agent=self.name,
                 role=self.role,
@@ -39,7 +44,7 @@ class DiagnosticScoringAgent:
                     f"(T:{report.score_tests}, Q:{report.score_questions}, D:{report.score_challenge})"
                     f"{flag_txt}."
                 ),
-                uses_llm=True,
+                uses_llm=actually_used_llm,
             )
             record_agent_trace(submission, trace)
             db.commit()

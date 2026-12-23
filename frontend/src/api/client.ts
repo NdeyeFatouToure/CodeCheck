@@ -119,6 +119,7 @@ export function registerTeacher(payload: {
   full_name: string;
   email: string;
   password: string;
+  invite_code: string;
   class_code?: string;
   class_name?: string;
 }): Promise<AuthTokenResponse> {
@@ -239,19 +240,13 @@ export function getReport(submissionId: string): Promise<ReportResponse> {
 
 export function validateReport(
   reportId: string,
-  payload: TeacherValidationRequest,
-  teacherPin?: string
+  payload: TeacherValidationRequest
 ): Promise<TeacherValidationResponse> {
-  const extra: Record<string, string> = {};
-  if (teacherPin) {
-    extra["X-Teacher-Pin"] = teacherPin;
-  }
   return request<TeacherValidationResponse>(
     `/reports/${reportId}/validate`,
     {
       method: "POST",
       body: JSON.stringify(payload),
-    },
-    extra
+    }
   );
 }

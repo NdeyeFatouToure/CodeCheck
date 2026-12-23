@@ -138,7 +138,7 @@ def _extract_crash(test_item: dict) -> dict:
 
 
 def extract_test_errors(tests_raw_json: str | None) -> list[dict]:
-    """Extrait les erreurs concises des tests publics echoues (format pytest-json-report)."""
+    """Extrait les erreurs concises des tests publics echoues (format DockerRunner OU pytest-json-report)."""
     if not isinstance(tests_raw_json, str) or not tests_raw_json.strip():
         return []
 
@@ -149,6 +149,33 @@ def extract_test_errors(tests_raw_json: str | None) -> list[dict]:
 
     if not isinstance(data, dict):
         return []
+
+    # Format pre-extrait produit par DockerSandboxRunner.run_public_tests()
+    pre_extracted = data.get("test_errors")
+    if isinstance(pre_extracted, list) and pre_extracted:
+        sanitized: list[dict] = []
+        for item in pre_extracted:
+            if not isinstance(item, dict):
+                continue
+            test_name = str(item.get("test") or "test_inconnu").strip()
+            raw_file = str(item.get("file") or "")
+            if _is_hidden_test(test_name, raw_file):
+                continue
+            raw_line = item.get("line")
+            line_no = (
+                raw_line
+                if isinstance(raw_line, int) and not isinstance(raw_line, bool) and raw_line > 0
+                else None
+            )
+            sanitized.append(
+                {
+                    "test": test_name,
+                    "file": _safe_filename(raw_file),
+                    "line": line_no,
+                    "error": _sanitize_error_message(item.get("error")),
+                }
+            )
+        return sanitized
 
     tests = data.get("tests")
     if not isinstance(tests, list):
@@ -194,9 +221,25 @@ def extract_test_errors(tests_raw_json: str | None) -> list[dict]:
     return errors
 
 
+def is_evaluation_complete(submission: Submission) -> bool:
+    """Retourne True uniquement lorsque la soumission a echoue OU que QCM et defi sont termines."""
+    if submission.status == "failed":
+        return True
+    questions_done = (
+        len(submission.questions) == 0
+        or all(q.answer is not None for q in submission.questions)
+    )
+    challenge_done = (
+        submission.challenge_submitted_code is not None
+        or submission.challenge_total > 0
+    )
+    return questions_done and challenge_done
+
+
 # Cree ou met a jour le rapport final d'une soumission dans la base
 def build_or_refresh_report(db: Session, submission: Submission, llm: LLMClient) -> Report:
     correct_count = sum(1 for q in submission.questions if q.answer and q.answer.is_correct)
+    complete = is_evaluation_complete(submission)
 
     # Calcul deterministe de la note finale (40/30/30) et des flags objectifs
     calc = compute_scores(
@@ -214,24 +257,38 @@ def build_or_refresh_report(db: Session, submission: Submission, llm: LLMClient)
         "Ajouter des docstrings courtes sur chaque fonction pour clarifier le comportement attendu.",
     ]
 
-    report = submission.report
-    scores_unchanged = (
-        report is not None
-        and report.score_tests == calc["scores"]["tests"]
-        and report.score_questions == calc["scores"]["questions"]
-        and report.score_challenge == calc["scores"]["challenge"]
-        and bool((report.explanation_text or "").strip())
-    )
-    if scores_unchanged:
-        explanation = report.explanation_text
-    else:
-        explanation = llm.generate_explanation(
-            {
-                "scores": calc["scores"],
-                "flags": calc["flags"],
-                "test_errors": test_errors,
-            }
+    # Un rapport consulte avant la fin des questions et du defi ne doit JAMAIS accuser a tort
+    if not complete:
+        effective_flags = ["evaluation_in_progress"]
+        explanation = (
+            "Évaluation en cours : les questions ciblées et/ou le défi pratique "
+            "n'ont pas encore été terminés. Aucune conclusion pédagogique n'est "
+            "tirée tant que le parcours n'est pas complet."
         )
+    else:
+        effective_flags = calc["flags"]
+        report_existing = submission.report
+        prev_flags = json.loads(report_existing.flags_json or "[]") if report_existing else []
+        scores_unchanged = (
+            report_existing is not None
+            and "evaluation_in_progress" not in prev_flags
+            and report_existing.score_tests == calc["scores"]["tests"]
+            and report_existing.score_questions == calc["scores"]["questions"]
+            and report_existing.score_challenge == calc["scores"]["challenge"]
+            and bool((report_existing.explanation_text or "").strip())
+        )
+        if scores_unchanged:
+            explanation = report_existing.explanation_text
+        else:
+            explanation = llm.generate_explanation(
+                {
+                    "scores": calc["scores"],
+                    "flags": effective_flags,
+                    "test_errors": test_errors,
+                }
+            )
+
+    report = submission.report
     if report is None:
         report = Report(
             id=str(uuid.uuid4()),
@@ -240,7 +297,7 @@ def build_or_refresh_report(db: Session, submission: Submission, llm: LLMClient)
             score_questions=calc["scores"]["questions"],
             score_challenge=calc["scores"]["challenge"],
             score_total=calc["scores"]["total"],
-            flags_json=json.dumps(calc["flags"], ensure_ascii=False),
+            flags_json=json.dumps(effective_flags, ensure_ascii=False),
             explanation_text=explanation,
             refactor_suggestions_json=json.dumps(suggestions, ensure_ascii=False),
         )
@@ -250,7 +307,7 @@ def build_or_refresh_report(db: Session, submission: Submission, llm: LLMClient)
         report.score_questions = calc["scores"]["questions"]
         report.score_challenge = calc["scores"]["challenge"]
         report.score_total = calc["scores"]["total"]
-        report.flags_json = json.dumps(calc["flags"], ensure_ascii=False)
+        report.flags_json = json.dumps(effective_flags, ensure_ascii=False)
         report.explanation_text = explanation
         report.refactor_suggestions_json = json.dumps(suggestions, ensure_ascii=False)
 

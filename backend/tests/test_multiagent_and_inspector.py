@@ -61,7 +61,7 @@ def test_multiagent_trace_and_teacher_code_inspector_ready_and_failed():
             "/api/submissions",
             json={
                 "assignment_id": "tp1",
-                "repo_url": "https://github.com/demo/bon",
+                "repo_url": "local://bon",
                 "student_name": "Fatou MultiAgent",
             },
         )
@@ -78,22 +78,24 @@ def test_multiagent_trace_and_teacher_code_inspector_ready_and_failed():
         modified = challenge["starter_code"] + "\n# modifie par etudiant\n"
         client.post(f"/api/submissions/{sub_id}/challenge", json={"code": modified})
 
-        # Rapport : verifie la trace des 4 agents specialises
-        report = client.get(f"/api/submissions/{sub_id}/report").json()
+        # Rapport (en tant qu'enseignant pour consulter le journal multi-agent)
+        report = client.get(
+            f"/api/submissions/{sub_id}/report", headers=teacher_headers
+        ).json()
         agents_seen = [step["agent"] for step in report["agent_trace"]]
         assert "SandboxTestAgent" in agents_seen
         assert "ASTQuestionAgent" in agents_seen
         assert "ChallengeEvaluatorAgent" in agents_seen
         assert "DiagnosticScoringAgent" in agents_seen
 
-        # Verification de la separation stricte des privileges (zero LLM pour sandbox & defi)
+        # Verification de la separation stricte des privileges (zero LLM pour sandbox & defi, et fallback -> False)
         for step in report["agent_trace"]:
             if step["agent"] in {"SandboxTestAgent", "ChallengeEvaluatorAgent"}:
                 assert step["uses_llm"] is False
 
-        # Inspection de code : refusee sans auth enseignant (403)
+        # Inspection de code : refusee sans auth enseignant (401)
         anon_files = client.get(f"/api/submissions/{sub_id}/files")
-        assert anon_files.status_code == 403
+        assert anon_files.status_code == 401
 
         # Inspection de code : autorisee pour l'enseignant proprietaire (JWT)
         ok_files = client.get(f"/api/submissions/{sub_id}/files", headers=teacher_headers)
@@ -137,7 +139,7 @@ def test_multiagent_trace_and_teacher_code_inspector_ready_and_failed():
             "/api/submissions",
             json={
                 "assignment_id": "tp1",
-                "repo_url": "https://github.com/demo/casse",
+                "repo_url": "local://casse",
                 "student_name": "Ibrahima Timeout",
             },
         )
