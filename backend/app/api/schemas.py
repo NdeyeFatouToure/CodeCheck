@@ -1,8 +1,16 @@
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 from pydantic import BaseModel, Field, field_validator
 
 SubmissionStatus = Literal["queued", "testing", "analyzing", "ready", "failed"]
+
+
+class TestCaseSpec(BaseModel):
+    name: str = ""
+    function: str = Field(min_length=1, max_length=120)
+    args: list[Any] = Field(default_factory=list)
+    expected: Any
+    is_exception: bool = False
 
 
 class AssignmentOut(BaseModel):
@@ -15,6 +23,8 @@ class AssignmentOut(BaseModel):
     description: str | None = None
     instructions: str | None = None
     challenge_prompt: str | None = None
+    public_test_cases: list[TestCaseSpec] = []
+    hidden_test_cases_count: int = 0
     dependencies: list[str] = []
     docker_image: str = "codecheck-runner:latest"
     image_status: str = "ready"
@@ -30,6 +40,8 @@ class AssignmentCreate(BaseModel):
     language: str = "python"
     challenge_target_file: str = "stats.py"
     challenge_prompt: str = ""
+    public_test_cases: list[TestCaseSpec] = Field(default_factory=list)
+    hidden_test_cases: list[TestCaseSpec] = Field(default_factory=list)
     dependencies: list[str] = Field(default_factory=list)
 
 

@@ -61,13 +61,20 @@ def _slugify_tp_id(title: str) -> str:
     return f"{base}-{uuid.uuid4().hex[:6]}"
 
 
-def _serialize_assignment(a: Assignment) -> AssignmentOut:
+def _parse_json_list(raw: str | None) -> list:
+    if not raw:
+        return []
     try:
-        deps = json.loads(a.dependencies_json or "[]")
-        if not isinstance(deps, list):
-            deps = []
+        data = json.loads(raw)
+        return data if isinstance(data, list) else []
     except json.JSONDecodeError:
-        deps = []
+        return []
+
+
+def _serialize_assignment(a: Assignment) -> AssignmentOut:
+    deps = _parse_json_list(a.dependencies_json)
+    pub_cases = _parse_json_list(getattr(a, "public_test_cases_json", None))
+    hid_cases = _parse_json_list(getattr(a, "hidden_test_cases_json", None))
 
     return AssignmentOut(
         id=a.id,
@@ -79,6 +86,8 @@ def _serialize_assignment(a: Assignment) -> AssignmentOut:
         description=a.description,
         instructions=a.instructions,
         challenge_prompt=a.challenge_prompt,
+        public_test_cases=pub_cases,
+        hidden_test_cases_count=len(hid_cases),
         dependencies=deps,
         docker_image=a.docker_image or SANDBOX_DOCKER_IMAGE,
         image_status=a.image_status or "ready",
@@ -188,6 +197,12 @@ def create_assignment(
             or "Modifiez la fonction principale selon les consignes du TP."
         ),
         challenge_target_file=payload.challenge_target_file.strip() or "stats.py",
+        public_test_cases_json=json.dumps(
+            [c.model_dump() for c in payload.public_test_cases], ensure_ascii=False
+        ),
+        hidden_test_cases_json=json.dumps(
+            [c.model_dump() for c in payload.hidden_test_cases], ensure_ascii=False
+        ),
         dependencies_json=json.dumps(validated_deps, ensure_ascii=False),
         docker_image=docker_image,
         image_status=image_status,
@@ -547,11 +562,13 @@ def submit_challenge(submission_id: str, payload: ChallengeSubmit, db: Session =
         if (assignment.image_status == "ready" and assignment.docker_image)
         else None
     )
+    hidden_cases = _parse_json_list(getattr(assignment, "hidden_test_cases_json", None))
     challenge_agent = ChallengeEvaluatorAgent(get_language_adapter(docker_image=target_image))
     res, trace = challenge_agent.evaluate(
         modified_code=payload.code,
         target_file=assignment.challenge_target_file,
         hidden_tests_dir=Path(assignment.hidden_tests_path),
+        hidden_test_cases=hidden_cases,
     )
 
     passed_count = res.get("passed", 0)

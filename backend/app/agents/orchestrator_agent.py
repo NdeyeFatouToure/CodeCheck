@@ -77,9 +77,19 @@ class OrchestratorAgent:
                 record_agent_trace(sub, capture_trace)
                 db.commit()
 
-                # Etape 2 : SandboxTestAgent execute les tests publics en sandbox isolee
+                # Etape 2 : SandboxTestAgent execute les tests publics (comparaison serveur via run_probe si cas definis)
+                try:
+                    public_cases = json.loads(assignment.public_test_cases_json or "[]")
+                    if not isinstance(public_cases, list):
+                        public_cases = []
+                except json.JSONDecodeError:
+                    public_cases = []
+
                 test_res, test_trace = self.sandbox_agent.run_public_tests(
-                    repo_dir, Path(assignment.public_tests_path)
+                    repo_dir,
+                    Path(assignment.public_tests_path),
+                    target_file=assignment.challenge_target_file,
+                    public_test_cases=public_cases,
                 )
                 sub.tests_passed = test_res.get("passed", 0)
                 sub.tests_total = test_res.get("total", 0)

@@ -100,17 +100,33 @@ class SandboxTestAgent:
         return repo_dir, files, target_snapshot, trace
 
     def run_public_tests(
-        self, repo_dir: Path, public_tests_dir: Path
+        self,
+        repo_dir: Path,
+        public_tests_dir: Path,
+        target_file: str = "stats.py",
+        public_test_cases: list[dict] | None = None,
     ) -> tuple[dict, AgentStepTrace]:
+        from app.sandbox.case_evaluator import evaluate_cases_server_side
+
         t0 = time.perf_counter()
-        test_res = self.adapter.run_tests(repo_dir, public_tests_dir)
+        use_server_cases = bool(
+            public_test_cases and getattr(self.adapter, "supports_server_side_cases", False)
+        )
+        if use_server_cases:
+            test_res = evaluate_cases_server_side(
+                self.adapter, repo_dir, target_file, public_test_cases or []
+            )
+            mode_label = "comparaison serveur infalsifiable (run_probe)"
+        else:
+            test_res = self.adapter.run_tests(repo_dir, public_tests_dir)
+            mode_label = "sandbox pytest"
         duration_ms = int((time.perf_counter() - t0) * 1000)
 
         ok = test_res.get("status") == "ok"
         passed = test_res.get("passed", 0)
         total = test_res.get("total", 0)
         summary = (
-            f"Tests publics exécutés : {passed}/{total} réussis."
+            f"Tests publics exécutés ({mode_label}) : {passed}/{total} réussis."
             if ok
             else f"Échec d'exécution sandbox : {test_res.get('error') or test_res.get('status')}"
         )

@@ -6,6 +6,66 @@
   "language": "python",
   "challenge_target_file": "stats.py",
   "challenge_prompt": "Modifiez la fonction moyenne(notes) pour qu'elle ignore les valeurs None présentes dans la liste et lève une ValueError si aucune note valide ne reste.",
+  "public_test_cases": [
+    {
+      "name": "test_moyenne_simple",
+      "function": "moyenne",
+      "args": [[10, 14, 16]],
+      "expected": "13.33",
+      "is_exception": false
+    },
+    {
+      "name": "test_mediane_impaire",
+      "function": "mediane",
+      "args": [[15, 5, 10]],
+      "expected": "10",
+      "is_exception": false
+    },
+    {
+      "name": "test_filtrer_valides",
+      "function": "filtrer_valides",
+      "args": [[-5, 0, 12, 20, 22]],
+      "expected": "[0, 12, 20]",
+      "is_exception": false
+    },
+    {
+      "name": "test_mention_tres_bien",
+      "function": "mention",
+      "args": [17],
+      "expected": "Très bien",
+      "is_exception": false
+    }
+  ],
+  "hidden_test_cases": [
+    {
+      "name": "test_moyenne_ignore_none",
+      "function": "moyenne",
+      "args": [[10, null, 20]],
+      "expected": "15.0",
+      "is_exception": false
+    },
+    {
+      "name": "test_moyenne_ignore_plusieurs_none",
+      "function": "moyenne",
+      "args": [[null, 12, null, 18, null]],
+      "expected": "15.0",
+      "is_exception": false
+    },
+    {
+      "name": "test_moyenne_que_des_none_value_error",
+      "function": "moyenne",
+      "args": [[null, null]],
+      "expected": "ValueError",
+      "is_exception": true
+    },
+    {
+      "name": "test_moyenne_liste_vide_value_error",
+      "function": "moyenne",
+      "args": [[]],
+      "expected": "ValueError",
+      "is_exception": true
+    }
+  ],
   "probes": [
     {
       "function": "moyenne",

@@ -8,6 +8,8 @@ from app.sandbox.repo_fetcher import ALLOWED_LOCAL_DEMOS, RepoFetchError
 # (local://bon, local://copie_ia, local://casse). Toute autre URL est refusee
 # pour eviter de renvoyer de faux resultats sur un depot GitHub reel ou inexistant.
 class MockPythonAdapter:
+    supports_server_side_cases = False
+
     def checkout_repo(self, repo_url: str) -> Path:
         cleaned = repo_url.strip()
         if not cleaned.startswith("local://"):
@@ -48,6 +50,22 @@ class MockPythonAdapter:
                 "total": 4,
                 "error": "Délai d'exécution dépassé (30s) : boucle infinie détectée dans la sandbox.",
                 "test_errors": [],
+            }
+        if repo_dir.name == "triche":
+            return {
+                "status": "ok",
+                "passed": 0,
+                "failed": 4,
+                "total": 4,
+                "error": None,
+                "test_errors": [
+                    {
+                        "test": "test_anti_triche",
+                        "file": "stats.py",
+                        "line": None,
+                        "error": "Sortie anormale du processus (tentative de sortie anticipée os._exit).",
+                    }
+                ],
             }
         return {"status": "ok", "passed": 4, "failed": 0, "total": 4, "error": None, "test_errors": []}
 

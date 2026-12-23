@@ -64,6 +64,8 @@ def seed_default_assignments() -> None:
                 enonce_text = enonce_file.read_text(encoding="utf-8") if enonce_file.exists() else ""
 
                 existing_tp = db.get(Assignment, cfg["id"])
+                pub_cases_json = json.dumps(cfg.get("public_test_cases", []), ensure_ascii=False)
+                hid_cases_json = json.dumps(cfg.get("hidden_test_cases", []), ensure_ascii=False)
                 if existing_tp is None:
                     db.add(
                         Assignment(
@@ -80,11 +82,18 @@ def seed_default_assignments() -> None:
                             hidden_tests_path=str((tp_dir / "tests_caches").resolve()),
                             challenge_prompt=cfg["challenge_prompt"],
                             challenge_target_file=cfg["challenge_target_file"],
+                            public_test_cases_json=pub_cases_json,
+                            hidden_test_cases_json=hid_cases_json,
                         )
                     )
-                elif existing_tp.teacher_id is None:
-                    existing_tp.teacher_id = demo_teacher.id
-                    existing_tp.class_id = classroom.id
+                else:
+                    if existing_tp.teacher_id is None:
+                        existing_tp.teacher_id = demo_teacher.id
+                        existing_tp.class_id = classroom.id
+                    if (not existing_tp.public_test_cases_json or existing_tp.public_test_cases_json == "[]") and cfg.get("public_test_cases"):
+                        existing_tp.public_test_cases_json = pub_cases_json
+                    if (not existing_tp.hidden_test_cases_json or existing_tp.hidden_test_cases_json == "[]") and cfg.get("hidden_test_cases"):
+                        existing_tp.hidden_test_cases_json = hid_cases_json
         db.commit()
 
 
@@ -96,6 +105,10 @@ def _ensure_schema_columns() -> None:
     if "assignments" in tables:
         a_cols = {c["name"] for c in insp.get_columns("assignments")}
         with engine.begin() as conn:
+            if "public_test_cases_json" not in a_cols:
+                conn.execute(text("ALTER TABLE assignments ADD COLUMN public_test_cases_json TEXT NULL"))
+            if "hidden_test_cases_json" not in a_cols:
+                conn.execute(text("ALTER TABLE assignments ADD COLUMN hidden_test_cases_json TEXT NULL"))
             if "dependencies_json" not in a_cols:
                 conn.execute(text("ALTER TABLE assignments ADD COLUMN dependencies_json TEXT NULL"))
             if "docker_image" not in a_cols:

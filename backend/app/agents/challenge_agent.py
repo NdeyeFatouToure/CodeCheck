@@ -20,13 +20,29 @@ class ChallengeEvaluatorAgent:
         modified_code: str,
         target_file: str,
         hidden_tests_dir: Path,
+        hidden_test_cases: list[dict] | None = None,
     ) -> tuple[dict, AgentStepTrace]:
+        from app.sandbox.case_evaluator import evaluate_hidden_cases_server_side
+
         t0 = time.perf_counter()
-        res = self.adapter.run_challenge_tests(
-            modified_code=modified_code,
-            target_file=target_file,
-            hidden_tests_dir=hidden_tests_dir,
+        use_server_cases = bool(
+            hidden_test_cases and getattr(self.adapter, "supports_server_side_cases", False)
         )
+        if use_server_cases:
+            res = evaluate_hidden_cases_server_side(
+                adapter=self.adapter,
+                modified_code=modified_code,
+                target_file=target_file,
+                hidden_cases=hidden_test_cases or [],
+            )
+            mode_label = "comparaison serveur infalsifiable"
+        else:
+            res = self.adapter.run_challenge_tests(
+                modified_code=modified_code,
+                target_file=target_file,
+                hidden_tests_dir=hidden_tests_dir,
+            )
+            mode_label = "tests cachés sandbox"
         duration_ms = int((time.perf_counter() - t0) * 1000)
 
         passed = res.get("passed", 0)
@@ -38,7 +54,7 @@ class ChallengeEvaluatorAgent:
             action="evaluate_hidden_challenge",
             status="ok" if all_ok else "warning",
             duration_ms=duration_ms,
-            summary=f"Défi évalué sur tests cachés : {passed}/{total} validés (logs masqués).",
+            summary=f"Défi évalué ({mode_label}) : {passed}/{total} validés (logs masqués).",
             uses_llm=False,
         )
         return res, trace

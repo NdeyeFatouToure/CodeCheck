@@ -67,6 +67,9 @@ class Assignment(Base):
     hidden_tests_path: Mapped[str] = mapped_column(String(300))
     challenge_prompt: Mapped[str] = mapped_column(Text)
     challenge_target_file: Mapped[str] = mapped_column(String(120))
+    # Cas de test evalues cote serveur via run_probe (valeurs attendues jamais envoyees dans Docker !)
+    public_test_cases_json: Mapped[str] = mapped_column(LONG_TEXT, default="[]")
+    hidden_test_cases_json: Mapped[str] = mapped_column(LONG_TEXT, default="[]")
     # Dependances PyPI et image Docker construite dynamiquement pour ce TP
     dependencies_json: Mapped[str] = mapped_column(Text, default="[]")
     docker_image: Mapped[str] = mapped_column(String(160), default="codecheck-runner:latest")

@@ -40,6 +40,14 @@ export interface GithubRepoItem {
   language?: string | null;
 }
 
+export interface TestCaseSpec {
+  name?: string;
+  function: string;
+  args: unknown[];
+  expected: unknown;
+  is_exception?: boolean;
+}
+
 export interface AssignmentOut {
   id: string;
   class_code: string;
@@ -50,6 +58,8 @@ export interface AssignmentOut {
   description?: string | null;
   instructions?: string | null;
   challenge_prompt?: string | null;
+  public_test_cases?: TestCaseSpec[];
+  hidden_test_cases_count?: number;
   dependencies?: string[];
   docker_image?: string;
   image_status?: "building" | "ready" | "failed" | string;
@@ -65,6 +75,8 @@ export interface AssignmentCreate {
   language: string;
   challenge_target_file?: string;
   challenge_prompt?: string;
+  public_test_cases?: TestCaseSpec[];
+  hidden_test_cases?: TestCaseSpec[];
   dependencies?: string[];
 }
 

@@ -14,7 +14,9 @@ import signal
 import sys
 from pathlib import Path
 
-MARKER = "___CODECHECK_PROBE_JSON___"
+DEFAULT_MARKER = "___CODECHECK_PROBE_JSON___"
+# Marqueur aleatoire par conteneur retire de l'environnement AVANT import du code etudiant
+MARKER = os.environ.pop("CODECHECK_PROBE_MARKER", DEFAULT_MARKER)
 
 
 def _timeout_handler(_signum, _frame):
