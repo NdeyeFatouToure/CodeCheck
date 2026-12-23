@@ -93,8 +93,37 @@ class MockPythonAdapter:
         }
 
     def run_challenge_tests(self, modified_code: str, target_file: str, hidden_tests_dir: Path) -> dict:
-        has_none_filter = "is not None" in modified_code or "!= None" in modified_code
-        has_value_error = "ValueError" in modified_code
+        import ast
+
+        # Verifie via l'AST (jamais par simple sous-chaine) qu'un commentaire seul obtient 0/4
+        try:
+            tree = ast.parse(modified_code)
+        except SyntaxError:
+            return {"status": "ok", "passed": 0, "total": 4}
+
+        has_func = any(isinstance(n, ast.FunctionDef) for n in ast.walk(tree))
+        if not has_func:
+            return {"status": "ok", "passed": 0, "total": 4}
+
+        has_none_filter = any(
+            isinstance(n, ast.Compare)
+            and any(isinstance(op, (ast.IsNot, ast.NotEq)) for op in n.ops)
+            and any(isinstance(c, ast.Constant) and c.value is None for c in n.comparators)
+            for n in ast.walk(tree)
+        )
+        has_value_error = any(
+            isinstance(n, ast.Raise)
+            and n.exc is not None
+            and (
+                (isinstance(n.exc, ast.Name) and n.exc.id == "ValueError")
+                or (
+                    isinstance(n.exc, ast.Call)
+                    and isinstance(n.exc.func, ast.Name)
+                    and n.exc.func.id == "ValueError"
+                )
+            )
+            for n in ast.walk(tree)
+        )
         if has_none_filter and has_value_error:
             return {"status": "ok", "passed": 4, "total": 4}
         if has_none_filter or has_value_error:

@@ -222,11 +222,19 @@ def extract_test_errors(tests_raw_json: str | None) -> list[dict]:
 
 
 def is_evaluation_complete(submission: Submission) -> bool:
-    """Retourne True uniquement lorsque la soumission a echoue OU que QCM et defi sont termines."""
+    """Retourne True uniquement lorsque la soumission a echoue OU que QCM/Examinateur et defi sont termines."""
     if submission.status == "failed":
         return True
+    examiner_done = False
+    if submission.examiner_state_json:
+        try:
+            ex_state = json.loads(submission.examiner_state_json)
+            examiner_done = isinstance(ex_state, dict) and ex_state.get("status") == "concluded"
+        except json.JSONDecodeError:
+            examiner_done = False
     questions_done = (
-        len(submission.questions) == 0
+        examiner_done
+        or len(submission.questions) == 0
         or all(q.answer is not None for q in submission.questions)
     )
     challenge_done = (

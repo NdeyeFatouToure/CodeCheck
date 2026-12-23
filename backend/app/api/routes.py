@@ -618,6 +618,11 @@ def get_report(
             status_code=403,
             detail="Ce rapport n'appartient pas à vos classes.",
         )
+    if sub.student_id is not None and current_user is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Authentification requise pour consulter le rapport d'un étudiant connecté.",
+        )
     if (
         current_user is not None
         and current_user.role == "student"
