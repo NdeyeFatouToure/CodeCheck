@@ -1,55 +1,165 @@
-"""Hachage des mots de passe (PBKDF2) et jetons JWT."""
+import base64
 import hashlib
 import hmac
-import logging
-import os
+import json
 import secrets
-from datetime import datetime, timedelta, timezone
+import time
+from typing import Any
 
-import jwt
+from fastapi import Depends, Header, HTTPException
+from sqlalchemy.orm import Session
 
-import app.config  # noqa: F401  (charge le .env)
-
-logger = logging.getLogger("codecheck.auth")
-
-ITERATIONS = 600_000
-ALGORITHM = "HS256"
-# Utilisee seulement si JWT_SECRET_KEY est vide : les jetons expirent au redemarrage
-_EPHEMERAL_KEY = secrets.token_hex(32)
+from app import config
+from app.db.database import get_db
+from app.db.models import User
 
 
+def _b64url_encode(data: bytes) -> str:
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
+
+
+def _b64url_decode(data: str) -> bytes:
+    padding = "=" * (-len(data) % 4)
+    return base64.urlsafe_b64decode(data + padding)
+
+
+# Hachage securise du mot de passe (scrypt natif Python, aucune dependance externe fragile)
 def hash_password(password: str) -> str:
     salt = secrets.token_bytes(16)
-    key = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, ITERATIONS)
-    return f"pbkdf2_sha256${ITERATIONS}${salt.hex()}${key.hex()}"
+    derived = hashlib.scrypt(
+        password.encode("utf-8"),
+        salt=salt,
+        n=16384,
+        r=8,
+        p=1,
+        dklen=32,
+    )
+    return f"scrypt${_b64url_encode(salt)}${_b64url_encode(derived)}"
 
 
 def verify_password(password: str, stored_hash: str | None) -> bool:
+    if not stored_hash or not stored_hash.startswith("scrypt$"):
+        return False
+    parts = stored_hash.split("$")
+    if len(parts) != 3:
+        return False
     try:
-        scheme, iterations, salt, expected = (stored_hash or "").split("$")
-        if scheme != "pbkdf2_sha256":
-            return False
-        key = hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt), int(iterations))
-        return hmac.compare_digest(key.hex(), expected)
+        salt = _b64url_decode(parts[1])
+        expected = _b64url_decode(parts[2])
+    except Exception:
+        return False
+    derived = hashlib.scrypt(
+        password.encode("utf-8"),
+        salt=salt,
+        n=16384,
+        r=8,
+        p=1,
+        dklen=len(expected),
+    )
+    return hmac.compare_digest(derived, expected)
+
+
+# Generation d'un JWT HS256 conforme RFC 7519
+def create_access_token(
+    user_id: str,
+    role: str,
+    extra: dict[str, Any] | None = None,
+    expires_hours: int | None = None,
+) -> str:
+    now = int(time.time())
+    ttl = (expires_hours if expires_hours is not None else config.JWT_EXPIRE_HOURS) * 3600
+    header = {"alg": "HS256", "typ": "JWT"}
+    payload: dict[str, Any] = {
+        "sub": user_id,
+        "role": role,
+        "iat": now,
+        "exp": now + ttl,
+    }
+    if extra:
+        payload.update(extra)
+
+    h_b64 = _b64url_encode(json.dumps(header, separators=(",", ":")).encode("utf-8"))
+    p_b64 = _b64url_encode(json.dumps(payload, separators=(",", ":")).encode("utf-8"))
+    signing_input = f"{h_b64}.{p_b64}".encode("ascii")
+    sig = hmac.new(config.JWT_SECRET.encode("utf-8"), signing_input, hashlib.sha256).digest()
+    return f"{h_b64}.{p_b64}.{_b64url_encode(sig)}"
+
+
+def decode_access_token(token: str) -> dict[str, Any]:
+    parts = token.strip().split(".")
+    if len(parts) != 3:
+        raise ValueError("Token JWT invalide.")
+    h_b64, p_b64, s_b64 = parts
+    signing_input = f"{h_b64}.{p_b64}".encode("ascii")
+    expected_sig = hmac.new(
+        config.JWT_SECRET.encode("utf-8"), signing_input, hashlib.sha256
+    ).digest()
+    try:
+        actual_sig = _b64url_decode(s_b64)
+    except Exception as exc:
+        raise ValueError("Signature JWT illisible.") from exc
+    if not hmac.compare_digest(actual_sig, expected_sig):
+        raise ValueError("Signature JWT invalide.")
+    try:
+        payload = json.loads(_b64url_decode(p_b64).decode("utf-8"))
+    except Exception as exc:
+        raise ValueError("Charge utile JWT invalide.") from exc
+    if int(payload.get("exp", 0)) < int(time.time()):
+        raise ValueError("Token JWT expiré.")
+    return payload
+
+
+# Jeton d'etat signe (anti-CSRF) pour le flux GitHub OAuth
+def create_oauth_state() -> str:
+    nonce = secrets.token_urlsafe(16)
+    ts = str(int(time.time()))
+    raw = f"{nonce}.{ts}"
+    sig = hmac.new(config.JWT_SECRET.encode("utf-8"), raw.encode("ascii"), hashlib.sha256).hexdigest()[:24]
+    return f"{raw}.{sig}"
+
+
+def verify_oauth_state(state: str, max_age_seconds: int = 600) -> bool:
+    parts = state.split(".")
+    if len(parts) != 3:
+        return False
+    nonce, ts_str, sig = parts
+    raw = f"{nonce}.{ts_str}"
+    expected = hmac.new(config.JWT_SECRET.encode("utf-8"), raw.encode("ascii"), hashlib.sha256).hexdigest()[:24]
+    if not hmac.compare_digest(sig, expected):
+        return False
+    try:
+        ts = int(ts_str)
     except ValueError:
         return False
+    return (int(time.time()) - ts) <= max_age_seconds
 
 
-def _secret() -> str:
-    key = os.getenv("JWT_SECRET_KEY", "")
-    if not key:
-        logger.warning("JWT_SECRET_KEY vide : cle temporaire utilisee.")
-        return _EPHEMERAL_KEY
-    return key
+def get_optional_user(
+    authorization: str | None = Header(default=None),
+    db: Session = Depends(get_db),
+) -> User | None:
+    if not authorization:
+        return None
+    parts = authorization.strip().split(" ", 1)
+    if len(parts) != 2 or parts[0].lower() != "bearer":
+        return None
+    try:
+        payload = decode_access_token(parts[1])
+    except ValueError as exc:
+        raise HTTPException(status_code=401, detail=str(exc)) from exc
+    user = db.get(User, payload.get("sub"))
+    if not user:
+        raise HTTPException(status_code=401, detail="Utilisateur introuvable ou session expirée.")
+    return user
 
 
-def create_access_token(user_id: str, role: str) -> str:
-    now = datetime.now(timezone.utc)
-    minutes = int(os.getenv("JWT_EXPIRE_MINUTES") or 240)
-    payload = {"sub": user_id, "role": role, "iat": now, "exp": now + timedelta(minutes=minutes)}
-    return jwt.encode(payload, _secret(), algorithm=ALGORITHM)
+def require_user(user: User | None = Depends(get_optional_user)) -> User:
+    if user is None:
+        raise HTTPException(status_code=401, detail="Authentification requise.")
+    return user
 
 
-def decode_access_token(token: str) -> dict:
-    """Leve jwt.InvalidTokenError si le jeton est faux ou expire."""
-    return jwt.decode(token, _secret(), algorithms=[ALGORITHM], options={"require": ["exp", "sub"]})
+def require_teacher(user: User = Depends(require_user)) -> User:
+    if user.role != "teacher":
+        raise HTTPException(status_code=403, detail="Accès réservé aux enseignants.")
+    return user
