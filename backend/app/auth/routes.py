@@ -112,8 +112,9 @@ def register_teacher(payload: TeacherRegisterRequest, db: Session = Depends(get_
     return AuthTokenResponse(access_token=token, user=_serialize_user(user))
 
 
-# Connexion enseignant (email + mot de passe)
+# Connexion enseignant (email + mot de passe ; alias /teacher/login conserve pour compatibilite PR #7)
 @router.post("/login", response_model=AuthTokenResponse)
+@router.post("/teacher/login", response_model=AuthTokenResponse)
 def login_teacher(payload: TeacherLoginRequest, db: Session = Depends(get_db)):
     email_norm = payload.email.strip().lower()
     user = db.scalar(select(User).where(User.email == email_norm, User.role == "teacher"))
