@@ -1,6 +1,7 @@
 import ast
 import json
 import re
+import threading
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -699,29 +700,44 @@ def _serialize_examiner_state(sub_id: str, state: dict) -> ExaminerStateResponse
     )
 
 
-# Etape 5 : demarre (ou reprend) l'entretien adaptatif de l'Agent Examinateur
+_EXAMINER_LOCKS_GUARD = threading.Lock()
+_EXAMINER_LOCKS: dict[str, threading.Lock] = {}
+
+
+def _get_examiner_lock(submission_id: str) -> threading.Lock:
+    with _EXAMINER_LOCKS_GUARD:
+        lock = _EXAMINER_LOCKS.get(submission_id)
+        if lock is None:
+            lock = threading.Lock()
+            _EXAMINER_LOCKS[submission_id] = lock
+        return lock
+
+
+# Etape 5 : demarre (ou reprend) l'entretien adaptatif de l'Agent Examinateur (protege contre double appel concurrent)
 @router.post("/submissions/{submission_id}/examiner/start", response_model=ExaminerStateResponse)
 def start_examiner(submission_id: str, db: Session = Depends(get_db)):
-    sub = db.get(Submission, submission_id)
-    if not sub:
-        raise HTTPException(status_code=404, detail="Soumission introuvable.")
-    if sub.status != "ready":
-        raise HTTPException(status_code=409, detail=f"Entretien indisponible (statut : {sub.status}).")
-    assignment = db.get(Assignment, sub.assignment_id)
-    if not assignment:
-        raise HTTPException(status_code=404, detail="TP introuvable.")
+    with _get_examiner_lock(submission_id):
+        db.expire_all()
+        sub = db.get(Submission, submission_id)
+        if not sub:
+            raise HTTPException(status_code=404, detail="Soumission introuvable.")
+        if sub.status != "ready":
+            raise HTTPException(status_code=409, detail=f"Entretien indisponible (statut : {sub.status}).")
+        assignment = db.get(Assignment, sub.assignment_id)
+        if not assignment:
+            raise HTTPException(status_code=404, detail="TP introuvable.")
 
-    target_image = (
-        assignment.docker_image
-        if (assignment.image_status == "ready" and assignment.docker_image)
-        else None
-    )
-    examiner = ExaminerAgent(
-        adapter=get_language_adapter(docker_image=target_image),
-        llm=get_llm_client(),
-    )
-    state = examiner.advance_until_question_or_done(db, sub, assignment)
-    return _serialize_examiner_state(sub.id, state)
+        target_image = (
+            assignment.docker_image
+            if (assignment.image_status == "ready" and assignment.docker_image)
+            else None
+        )
+        examiner = ExaminerAgent(
+            adapter=get_language_adapter(docker_image=target_image),
+            llm=get_llm_client(),
+        )
+        state = examiner.advance_until_question_or_done(db, sub, assignment)
+        return _serialize_examiner_state(sub.id, state)
 
 
 @router.get("/submissions/{submission_id}/examiner", response_model=ExaminerStateResponse)
