@@ -151,10 +151,11 @@ class DockerSandboxRunner:
     def run_public_tests(self, repo_dir: Path, tests_dir: Path) -> dict:
         """Execute les tests publics dans la sandbox et extrait le resume + erreurs exactes pour le prof."""
         container_name = f"codecheck-pub-{uuid.uuid4().hex[:10]}"
+        report_file = f"/tmp/cc_pub_{uuid.uuid4().hex[:12]}.json"
         inner_cmd = (
-            "pytest /tests -q --tb=short --json-report --json-report-file=/tmp/report.json; "
+            f"pytest /tests -q --tb=short --json-report --json-report-file={report_file}; "
             f"echo '{PYTEST_MARKER}'; "
-            "cat /tmp/report.json 2>/dev/null || echo '{}'"
+            f"cat {report_file} 2>/dev/null || echo '{{}}'"
         )
         cmd = self._base_docker_cmd(container_name, repo_dir, tests_dir) + ["sh", "-c", inner_cmd]
         stdout, stderr, run_err = self._run_docker(cmd, container_name)
@@ -216,10 +217,11 @@ class DockerSandboxRunner:
             except OSError:
                 pass
             container_name = f"codecheck-chal-{uuid.uuid4().hex[:10]}"
+            report_file = f"/tmp/cc_chal_{uuid.uuid4().hex[:12]}.json"
             inner_cmd = (
-                "pytest /tests -q --tb=no --json-report --json-report-file=/tmp/report.json >/dev/null 2>&1; "
+                f"pytest /tests -q --tb=no --json-report --json-report-file={report_file} >/dev/null 2>&1; "
                 f"echo '{PYTEST_MARKER}'; "
-                "cat /tmp/report.json 2>/dev/null || echo '{}'"
+                f"cat {report_file} 2>/dev/null || echo '{{}}'"
             )
             cmd = self._base_docker_cmd(container_name, tmp_dir, hidden_tests_dir) + ["sh", "-c", inner_cmd]
             stdout, _stderr, run_err = self._run_docker(cmd, container_name)

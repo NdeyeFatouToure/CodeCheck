@@ -6,6 +6,7 @@ from app.languages.base import LanguageAdapter
 
 # Limites de securite pour le snapshot multi-fichiers inspectable par l'enseignant
 _SKIP_DIRS = {".git", "__pycache__", ".pytest_cache", "node_modules", ".venv", "venv"}
+_SKIP_FILES = {"package-lock.json", "yarn.lock", "pnpm-lock.yaml", "poetry.lock"}
 _ALLOWED_EXTENSIONS = {
     ".py", ".txt", ".md", ".json", ".yml", ".yaml", ".toml", ".cfg", ".ini",
     ".js", ".ts", ".java", ".c", ".cpp", ".h", ".html", ".css",
@@ -29,6 +30,8 @@ def capture_repo_files(repo_dir: Path) -> list[dict]:
         if len(captured) >= _MAX_FILES:
             break
         if any(part in _SKIP_DIRS for part in path.parts):
+            continue
+        if path.name.lower() in _SKIP_FILES:
             continue
         # Bloque les liens symboliques (fichier ou dossier parent)
         if path.is_symlink():
