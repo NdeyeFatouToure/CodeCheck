@@ -25,6 +25,7 @@ class ASTQuestionAgent:
         target_file: str,
         source_code: str,
         assignment_id: str,
+        public_test_cases: list[dict] | None = None,
     ) -> tuple[list[dict], AgentStepTrace]:
         t0 = time.perf_counter()
         functions = analyze_python_source(source_code, target_file)
@@ -49,6 +50,7 @@ class ASTQuestionAgent:
             adapter=self.adapter,
             llm=self.llm,
             assignment_id=assignment_id,
+            public_test_cases=public_test_cases,
         )
         duration_ms = int((time.perf_counter() - t0) * 1000)
         fn_names = ", ".join(f["name"] for f in functions[:4])

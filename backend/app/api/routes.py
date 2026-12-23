@@ -618,6 +618,16 @@ def get_report(
             status_code=403,
             detail="Ce rapport n'appartient pas à vos classes.",
         )
+    if (
+        current_user is not None
+        and current_user.role == "student"
+        and sub.student_id
+        and sub.student_id != current_user.id
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="Vous ne pouvez consulter que vos propres rapports.",
+        )
 
     diagnostic_agent = DiagnosticScoringAgent(get_llm_client())
     report = diagnostic_agent.build_report(db, sub)

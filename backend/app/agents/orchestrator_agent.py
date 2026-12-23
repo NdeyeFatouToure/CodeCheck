@@ -119,6 +119,7 @@ class OrchestratorAgent:
                     target_file=assignment.challenge_target_file,
                     source_code=target_snapshot,
                     assignment_id=assignment.id,
+                    public_test_cases=public_cases,
                 )
                 record_agent_trace(sub, q_trace)
 

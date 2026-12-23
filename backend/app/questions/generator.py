@@ -46,6 +46,7 @@ def generate_qlc_questions(
     adapter: LanguageAdapter,
     llm: LLMClient,
     assignment_id: str | None = None,
+    public_test_cases: list[dict] | None = None,
 ) -> list[dict]:
     if not functions:
         return []
@@ -71,6 +72,25 @@ def generate_qlc_questions(
                     "type": spec.get("type", "predict_output"),
                     "target": target_fn,
                     "raw_prompt": spec["prompt"],
+                    "correct_answer": str(ans),
+                    "evidence": probe_res.get("evidence", f"{fn_name}({args_txt}) -> {ans}"),
+                    "computed_by": "execution",
+                }
+            )
+    elif public_test_cases and assignment_id not in {"tp1", "tp2-panier"}:
+        # Pour tout nouveau TP cree dynamiquement par un prof, on sonde directement SES propres cas !
+        for spec in public_test_cases[:3]:
+            fn_name = str(spec.get("function") or fname)
+            target_fn = by_name.get(fn_name, primary)
+            probe_args = spec.get("args") if isinstance(spec.get("args"), list) else []
+            probe_res = adapter.call_function(repo_dir, target_file, fn_name, probe_args)
+            ans = probe_res["value"] if probe_res["ok"] else probe_res["exception"]
+            args_txt = ", ".join(repr(a) for a in probe_args)
+            raw_items.append(
+                {
+                    "type": "edge_case" if spec.get("is_exception") else "predict_output",
+                    "target": target_fn,
+                    "raw_prompt": f"Dans votre fichier {target_file}, que renvoie (ou quelle exception lève) `{fn_name}({args_txt})` ?",
                     "correct_answer": str(ans),
                     "evidence": probe_res.get("evidence", f"{fn_name}({args_txt}) -> {ans}"),
                     "computed_by": "execution",
