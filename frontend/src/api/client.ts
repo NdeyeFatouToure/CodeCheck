@@ -6,6 +6,8 @@ import type {
   AuthTokenResponse,
   ChallengeResponse,
   ChallengeResult,
+  ClassAnalyticsResponse,
+  ExaminerStateResponse,
   GithubRepoItem,
   GithubStatusResponse,
   QuestionPublic,
@@ -236,6 +238,50 @@ export function submitChallenge(
 
 export function getReport(submissionId: string): Promise<ReportResponse> {
   return request<ReportResponse>(`/submissions/${submissionId}/report`);
+}
+
+// --- Examinateur adaptatif (Etape 5) ---
+
+export function startExaminer(
+  submissionId: string
+): Promise<ExaminerStateResponse> {
+  return request<ExaminerStateResponse>(
+    `/submissions/${submissionId}/examiner/start`,
+    { method: "POST" }
+  );
+}
+
+export function getExaminerState(
+  submissionId: string
+): Promise<ExaminerStateResponse> {
+  return request<ExaminerStateResponse>(
+    `/submissions/${submissionId}/examiner`
+  );
+}
+
+export function submitExaminerAnswer(
+  submissionId: string,
+  answer: string,
+  free_text_note = ""
+): Promise<ExaminerStateResponse> {
+  return request<ExaminerStateResponse>(
+    `/submissions/${submissionId}/examiner/answer`,
+    {
+      method: "POST",
+      body: JSON.stringify({ answer, free_text_note }),
+    }
+  );
+}
+
+// --- Vue classe enseignant (Etape 7) ---
+
+export function getClassAnalytics(
+  assignmentId?: string
+): Promise<ClassAnalyticsResponse> {
+  const qs = assignmentId
+    ? `?assignment_id=${encodeURIComponent(assignmentId)}`
+    : "";
+  return request<ClassAnalyticsResponse>(`/analytics/class${qs}`);
 }
 
 export function validateReport(

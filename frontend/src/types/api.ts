@@ -194,6 +194,86 @@ export interface AgentTraceItem {
   timestamp?: string | null;
 }
 
+export interface ExaminerPendingQuestion {
+  id: string;
+  proof_key: string;
+  function: string;
+  file: string;
+  lineno: number;
+  question: string;
+  choices: string[];
+  free_text: boolean;
+  reason: string;
+  code_snippet: string;
+  start_lineno: number;
+}
+
+export interface ExaminerHistoryItem {
+  id: string;
+  function: string;
+  file: string;
+  lineno: number;
+  question: string;
+  given: string;
+  free_text: boolean;
+  free_text_note: string;
+  is_correct?: boolean | null;
+  expected: string;
+  evidence?: string | null;
+  reason: string;
+}
+
+export interface ExaminerStateResponse {
+  submission_id: string;
+  status: "in_progress" | "concluded";
+  step_count: number;
+  max_steps: number;
+  min_questions: number;
+  questions_answered: number;
+  pending_question?: ExaminerPendingQuestion | null;
+  history: ExaminerHistoryItem[];
+  bilan: string;
+}
+
+export interface OralSheetPoint {
+  file: string;
+  function: string;
+  lineno: number;
+  evidence: string;
+  issue: string;
+  suggested_question: string;
+}
+
+export interface FreeTextAnswerItem {
+  function: string;
+  lineno: number;
+  question: string;
+  answer: string;
+  note: string;
+  evidence?: string | null;
+}
+
+export interface OralSheetOut {
+  duration_minutes: number;
+  summary: string;
+  points: OralSheetPoint[];
+  free_text_answers: FreeTextAnswerItem[];
+}
+
+export interface ClassMissedCase {
+  function: string;
+  case: string;
+  missed_count: number;
+}
+
+export interface ClassAnalyticsResponse {
+  total_submissions: number;
+  completed_evaluations: number;
+  average_score?: number | null;
+  oral_review_recommended_count: number;
+  most_missed_cases: ClassMissedCase[];
+}
+
 export interface ReportResponse {
   report_id: string;
   submission_id: string;
@@ -209,6 +289,7 @@ export interface ReportResponse {
   teacher_validation?: string | null;
   teacher_note?: string | null;
   agent_trace?: AgentTraceItem[];
+  oral_sheet?: OralSheetOut | null;
 }
 
 export interface CodeFileItem {

@@ -30,8 +30,7 @@ class DiagnosticScoringAgent:
             flag_txt = f" | signaux : {', '.join(flags)}" if flags else " | aucun écart détecté"
             actually_used_llm = (
                 "evaluation_in_progress" not in flags
-                and type(self.llm).__name__ == "GeminiLLMClient"
-                and bool(getattr(self.llm, "api_key", ""))
+                and bool(getattr(self.llm, "is_remote_llm", False))
             )
             trace = AgentStepTrace(
                 agent=self.name,

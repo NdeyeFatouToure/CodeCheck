@@ -1,0 +1,472 @@
+"""Agent Examinateur adaptatif (Etape 5 — vrai agent qui choisit et adapte la suite).
+
+Principe (dossier d'audit pages 6, 9 et 14) :
+- 3 outils stricts : `executer`, `interroger`, `conclure`.
+- Le LLM choisit le cas, lit la reponse de l'etudiant et adapte la question suivante.
+- La verite terrain vient TOUJOURS de l'execution du code (Docker `run_probe`).
+- Refuse toute question sans preuve d'execution prealable, et toute fonction absente de l'AST.
+- Limite stricte : max 8 etapes, minimum 3 questions avant de pouvoir conclure.
+- Etat complet persiste en base (`submission.examiner_state_json`) car l'etudiant repond dans le navigateur.
+- Les reponses libres sont transmises a l'enseignant sans notation automatique.
+"""
+
+import ast
+import json
+import os
+import shutil
+import tempfile
+import time
+import uuid
+from pathlib import Path
+
+from sqlalchemy.orm import Session
+
+from app.agents.base import AgentStepTrace, record_agent_trace
+from app.analysis.ast_analyzer import analyze_python_source
+from app.db.models import Answer, Assignment, Question, Submission
+from app.languages.base import LanguageAdapter
+from app.llm.base import LLMClient
+from app.llm.fallback import FallbackLLMClient
+from app.sandbox.case_evaluator import values_match
+
+ALLOWED_TOOLS = {"executer", "interroger", "conclure"}
+MAX_STEPS = 8
+MIN_QUESTIONS = 3
+
+
+def _extract_snippet(source: str, func_name: str, fallback_line: int = 1) -> tuple[str, int]:
+    lines = source.splitlines()
+    try:
+        tree = ast.parse(source)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.FunctionDef) and node.name == func_name:
+                start = max(1, node.lineno)
+                end = min(len(lines), node.end_lineno or node.lineno)
+                return "\n".join(lines[start - 1 : end]), start
+    except SyntaxError:
+        pass
+    start = max(1, fallback_line - 2)
+    end = min(len(lines), fallback_line + 10)
+    return "\n".join(lines[start - 1 : end]), start
+
+
+def _ensure_choices_include_answer(expected: str, raw_choices: list | None) -> list[str]:
+    """Garantit que les 4 choix contiennent toujours la vraie reponse prouvee par execution."""
+    fallback_pool = ["None", "0", "ValueError", "TypeError", "[]", "False"]
+    cleaned: list[str] = [expected]
+    seen = {expected.strip()}
+    for cand in list(raw_choices or []) + fallback_pool:
+        if not isinstance(cand, str):
+            continue
+        txt = cand.strip()
+        if not txt or txt in seen:
+            continue
+        seen.add(txt)
+        cleaned.append(txt)
+        if len(cleaned) == 4:
+            break
+    return cleaned
+
+
+def _execute_in_temp_workspace(
+    adapter: LanguageAdapter,
+    source_code: str,
+    target_file: str,
+    func_name: str,
+    args: list,
+) -> dict:
+    """Execute la sonde sur le snapshot du code etudiant dans un dossier temporaire isole."""
+    safe_name = Path(target_file).name
+    tmp_dir = Path(tempfile.mkdtemp(prefix="codecheck_exam_"))
+    try:
+        try:
+            os.chmod(tmp_dir, 0o755)
+        except OSError:
+            pass
+        target_path = tmp_dir / safe_name
+        target_path.write_text(source_code, encoding="utf-8")
+        try:
+            os.chmod(target_path, 0o644)
+        except OSError:
+            pass
+        return adapter.call_function(tmp_dir, safe_name, func_name, args)
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
+def _default_state() -> dict:
+    return {
+        "status": "in_progress",
+        "step_count": 0,
+        "max_steps": MAX_STEPS,
+        "min_questions": MIN_QUESTIONS,
+        "proofs": {},
+        "pending_question": None,
+        "history": [],
+        "journal": [],
+        "bilan": "",
+    }
+
+
+def load_examiner_state(submission: Submission) -> dict:
+    if not submission.examiner_state_json:
+        return _default_state()
+    try:
+        parsed = json.loads(submission.examiner_state_json)
+        if isinstance(parsed, dict) and "journal" in parsed:
+            return parsed
+    except json.JSONDecodeError:
+        pass
+    return _default_state()
+
+
+def save_examiner_state(submission: Submission, state: dict) -> None:
+    submission.examiner_state_json = json.dumps(state, ensure_ascii=False)
+
+
+class ExaminerAgent:
+    """Agent Examinateur adaptatif : boucle (executer -> interroger -> lire reponse -> conclure)."""
+
+    name = "ExaminerAgent"
+    role = "Mini-soutenance adaptative pilotée par outils (executer, interroger, conclure)"
+
+    def __init__(self, adapter: LanguageAdapter, llm: LLMClient):
+        self.adapter = adapter
+        self.llm = llm
+        self._fallback_llm = FallbackLLMClient()
+
+    def _safe_decide(
+        self,
+        code: str,
+        functions: list[dict],
+        journal: list[dict],
+        proofs: dict[str, dict],
+        min_questions: int,
+        seed_key: str,
+    ) -> dict:
+        """Appelle le LLM et bascule proprement sur le decideur secours si le JSON est invalide."""
+        try:
+            decision = self.llm.decide_examiner_step(
+                code=code,
+                functions=functions,
+                journal=journal,
+                proofs=proofs,
+                min_questions=min_questions,
+                seed_key=seed_key,
+            )
+            if isinstance(decision, dict) and isinstance(decision.get("outil"), str):
+                return decision
+        except Exception:
+            pass
+        return self._fallback_llm.decide_examiner_step(
+            code=code,
+            functions=functions,
+            journal=journal,
+            proofs=proofs,
+            min_questions=min_questions,
+            seed_key=seed_key,
+        )
+
+    def advance_until_question_or_done(
+        self,
+        db: Session,
+        submission: Submission,
+        assignment: Assignment,
+    ) -> dict:
+        """Fait avancer la boucle d'agent jusqu'a produire une question a poser ou conclure."""
+        state = load_examiner_state(submission)
+        if state["status"] == "concluded" or state.get("pending_question") is not None:
+            return state
+
+        source_code = submission.source_code_snapshot or ""
+        target_file = assignment.challenge_target_file
+        functions = analyze_python_source(source_code, target_file)
+        fn_map = {f["name"]: f for f in functions}
+
+        if not fn_map:
+            state["status"] = "concluded"
+            state["bilan"] = "Aucune fonction Python analysable pour mener l'entretien."
+            save_examiner_state(submission, state)
+            db.commit()
+            return state
+
+        t0 = time.perf_counter()
+        consecutive_errors = 0
+
+        while state["step_count"] < state["max_steps"]:
+            state["step_count"] += 1
+            if consecutive_errors >= 2:
+                # Si le LLM echoue 2 fois de suite (outil invalide/hallucination), bascule proprement
+                choix = self._fallback_llm.decide_examiner_step(
+                    code=source_code,
+                    functions=functions,
+                    journal=state["journal"],
+                    proofs=state["proofs"],
+                    min_questions=state["min_questions"],
+                    seed_key=submission.id,
+                )
+            else:
+                choix = self._safe_decide(
+                    code=source_code,
+                    functions=functions,
+                    journal=state["journal"],
+                    proofs=state["proofs"],
+                    min_questions=state["min_questions"],
+                    seed_key=submission.id,
+                )
+
+            outil = str(choix.get("outil") or "").strip().lower()
+
+            if outil not in ALLOWED_TOOLS:
+                consecutive_errors += 1
+                state["journal"].append(
+                    {"step": state["step_count"], "choix": choix, "resultat": "outil inconnu"}
+                )
+                continue
+
+            if outil == "executer":
+                fn_name = str(choix.get("fonction") or "").strip()
+                if fn_name not in fn_map:
+                    consecutive_errors += 1
+                    state["journal"].append(
+                        {
+                            "step": state["step_count"],
+                            "choix": choix,
+                            "resultat": "fonction absente du code",
+                        }
+                    )
+                    continue
+
+                raw_args = choix.get("args")
+                args = raw_args if isinstance(raw_args, list) else []
+                probe = _execute_in_temp_workspace(
+                    self.adapter, source_code, target_file, fn_name, args
+                )
+                result_val = str(probe["value"]) if probe.get("ok") else str(probe.get("exception") or "Error")
+                pkey = f"p{len(state['proofs']) + 1}"
+                state["proofs"][pkey] = {
+                    "function": fn_name,
+                    "args": args,
+                    "ok": bool(probe.get("ok")),
+                    "result": result_val,
+                    "evidence": probe.get("evidence") or f"{fn_name}({args}) -> {result_val}",
+                    "lineno": fn_map[fn_name].get("lineno", 1),
+                }
+                consecutive_errors = 0
+                state["journal"].append(
+                    {
+                        "step": state["step_count"],
+                        "choix": choix,
+                        "resultat": {"preuve": pkey, "resultat": result_val, "evidence": state["proofs"][pkey]["evidence"]},
+                    }
+                )
+                continue
+
+            if outil == "interroger":
+                pkey = str(choix.get("preuve") or "").strip()
+                if pkey not in state["proofs"]:
+                    consecutive_errors += 1
+                    state["journal"].append(
+                        {
+                            "step": state["step_count"],
+                            "choix": choix,
+                            "resultat": "exécute d'abord le cas : pas de question sans preuve",
+                        }
+                    )
+                    continue
+
+                proof = state["proofs"][pkey]
+                free_text = bool(choix.get("free_text", False))
+                question_text = str(choix.get("question") or "").strip()
+                if not question_text:
+                    args_str = ", ".join(repr(a) for a in proof.get("args", []))
+                    question_text = f"Dans votre code, que renvoie `{proof['function']}({args_str})` ?"
+
+                choices = [] if free_text else _ensure_choices_include_answer(proof["result"], choix.get("choices"))
+                snippet, start_line = _extract_snippet(source_code, proof["function"], proof.get("lineno", 1))
+                q_id = f"exam-{len(state['history']) + 1}"
+
+                state["pending_question"] = {
+                    "id": q_id,
+                    "proof_key": pkey,
+                    "function": proof["function"],
+                    "file": target_file,
+                    "lineno": proof.get("lineno", 1),
+                    "question": question_text,
+                    "choices": choices,
+                    "free_text": free_text,
+                    "reason": str(choix.get("raison") or ""),
+                    "code_snippet": snippet,
+                    "start_lineno": start_line,
+                }
+                state["journal"].append(
+                    {
+                        "step": state["step_count"],
+                        "choix": choix,
+                        "resultat": {"en_attente_reponse": q_id, "preuve": pkey},
+                    }
+                )
+                save_examiner_state(submission, state)
+                db.commit()
+                return state
+
+            # outil == "conclure"
+            answered_count = len(state["history"])
+            if answered_count < state["min_questions"]:
+                consecutive_errors += 1
+                remaining = state["min_questions"] - answered_count
+                state["journal"].append(
+                    {
+                        "step": state["step_count"],
+                        "choix": choix,
+                        "resultat": f"encore {remaining} question(s) avant de conclure",
+                    }
+                )
+                continue
+
+            state["status"] = "concluded"
+            state["pending_question"] = None
+            state["bilan"] = str(choix.get("bilan") or "Entretien adaptatif terminé.")
+            state["journal"].append(
+                {"step": state["step_count"], "choix": choix, "resultat": {"bilan": state["bilan"]}}
+            )
+            self._finalize_interview(db, submission, state, int((time.perf_counter() - t0) * 1000))
+            return state
+
+        # Plafond max_steps atteint : conclusion propre garantie
+        state["status"] = "concluded"
+        state["pending_question"] = None
+        if not state["bilan"]:
+            state["bilan"] = "Entretien terminé (limite d'étapes atteinte) : points à revoir à l'oral."
+        self._finalize_interview(db, submission, state, int((time.perf_counter() - t0) * 1000))
+        return state
+
+    def submit_answer(
+        self,
+        db: Session,
+        submission: Submission,
+        assignment: Assignment,
+        given_answer: str,
+        free_text_note: str = "",
+    ) -> dict:
+        """Enregistre la reponse de l'etudiant a la question en cours et relance l'agent pour la suite."""
+        state = load_examiner_state(submission)
+        pending = state.get("pending_question")
+        if state["status"] == "concluded" or pending is None:
+            return state
+
+        pkey = pending["proof_key"]
+        proof = state["proofs"].get(pkey, {})
+        expected = str(proof.get("result") or "")
+        is_free_text = bool(pending.get("free_text", False))
+
+        if is_free_text:
+            # Reponse libre transmise a l'enseignant SANS notation automatique (page 9)
+            is_correct = None
+        else:
+            probe_like = {
+                "ok": bool(proof.get("ok", True)),
+                "value": expected if proof.get("ok", True) else None,
+                "exception": None if proof.get("ok", True) else expected,
+            }
+            is_correct = values_match(
+                probe_like,
+                given_answer.strip(),
+                is_exception=(not bool(proof.get("ok", True))),
+            ) or given_answer.strip() == expected.strip()
+
+        entry = {
+            "id": pending["id"],
+            "proof_key": pkey,
+            "file": pending["file"],
+            "function": pending["function"],
+            "lineno": pending["lineno"],
+            "question": pending["question"],
+            "evidence": proof.get("evidence"),
+            "expected": expected,
+            "given": given_answer.strip(),
+            "free_text": is_free_text,
+            "free_text_note": free_text_note.strip(),
+            "is_correct": is_correct,
+            "reason": pending.get("reason", ""),
+        }
+        state["history"].append(entry)
+        state["pending_question"] = None
+
+        # Met a jour la derniere entree `interroger` dans le journal pour que le LLM lise la reponse !
+        for j_item in reversed(state["journal"]):
+            if (
+                isinstance(j_item.get("choix"), dict)
+                and j_item["choix"].get("outil") == "interroger"
+                and isinstance(j_item.get("resultat"), dict)
+                and j_item["resultat"].get("en_attente_reponse") == pending["id"]
+            ):
+                j_item["resultat"] = {
+                    "reponse": given_answer.strip(),
+                    "juste": is_correct,
+                    "free_text": is_free_text,
+                }
+                break
+
+        save_examiner_state(submission, state)
+        db.commit()
+
+        # Fait decider la suite par l'agent (cas plus simple, nouveau cas ou conclusion)
+        return self.advance_until_question_or_done(db, submission, assignment)
+
+    def _finalize_interview(
+        self, db: Session, submission: Submission, state: dict, duration_ms: int
+    ) -> None:
+        """Persiste la conclusion et synchronise les questions/reponses verifiees pour le scoring 40/30/30."""
+        save_examiner_state(submission, state)
+
+        # Synchronise les questions notees (non-libres) avec la table Question/Answer
+        # uniquement si l'etudiant n'avait pas deja repondu via le QCM classique de secours
+        scored_items = [h for h in state["history"] if not h.get("free_text")]
+        if scored_items and not any(q.answer is not None for q in submission.questions):
+            for existing_q in list(submission.questions):
+                db.delete(existing_q)
+            db.flush()
+
+            for item in scored_items:
+                q = Question(
+                    id=str(uuid.uuid4()),
+                    submission_id=submission.id,
+                    type="adaptive_examiner",
+                    target_file=item["file"],
+                    target_function=item["function"],
+                    target_lineno=int(item.get("lineno") or 1),
+                    prompt_text=item["question"],
+                    choices_json=json.dumps([item["expected"], item["given"]], ensure_ascii=False),
+                    correct_answer=item["expected"],
+                    execution_evidence=item.get("evidence"),
+                    computed_by="execution",
+                )
+                db.add(q)
+                db.flush()
+                db.add(
+                    Answer(
+                        id=str(uuid.uuid4()),
+                        question_id=q.id,
+                        given_answer=item["given"],
+                        is_correct=bool(item.get("is_correct")),
+                    )
+                )
+
+        record_agent_trace(
+            submission,
+            AgentStepTrace(
+                agent=self.name,
+                role=self.role,
+                action="adaptive_interview",
+                status="ok",
+                duration_ms=duration_ms,
+                summary=(
+                    f"Entretien adaptatif conclu en {state['step_count']} étape(s) "
+                    f"({len(state['history'])} question(s), {len(state['proofs'])} preuve(s) exécutée(s)). "
+                    f"Bilan : {state['bilan']}"
+                ),
+                uses_llm=bool(getattr(self.llm, "is_remote_llm", False)),
+            ),
+        )
+        db.commit()

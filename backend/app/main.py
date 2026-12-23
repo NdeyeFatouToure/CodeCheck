@@ -129,6 +129,8 @@ def _ensure_schema_columns() -> None:
                 conn.execute(text("ALTER TABLE submissions ADD COLUMN files_snapshot_json TEXT NULL"))
             if "agent_trace_json" not in s_cols:
                 conn.execute(text("ALTER TABLE submissions ADD COLUMN agent_trace_json TEXT NULL"))
+            if "examiner_state_json" not in s_cols:
+                conn.execute(text("ALTER TABLE submissions ADD COLUMN examiner_state_json TEXT NULL"))
 
             # Sous MySQL/MariaDB, agrandit les colonnes potentiellement volumineuses en LONGTEXT (> 64 Ko)
             if engine.dialect.name == "mysql":
@@ -137,6 +139,7 @@ def _ensure_schema_columns() -> None:
                     "files_snapshot_json",
                     "tests_raw_json",
                     "agent_trace_json",
+                    "examiner_state_json",
                     "challenge_submitted_code",
                 ):
                     conn.execute(text(f"ALTER TABLE submissions MODIFY COLUMN {col_name} LONGTEXT NULL"))

@@ -179,6 +179,91 @@ class AgentTraceItem(BaseModel):
     timestamp: str | None = None
 
 
+class ExaminerPendingQuestion(BaseModel):
+    id: str
+    proof_key: str
+    function: str
+    file: str
+    lineno: int = 1
+    question: str
+    choices: list[str] = []
+    free_text: bool = False
+    reason: str = ""
+    code_snippet: str = ""
+    start_lineno: int = 1
+
+
+class ExaminerHistoryItem(BaseModel):
+    id: str
+    function: str
+    file: str
+    lineno: int = 1
+    question: str
+    given: str
+    free_text: bool = False
+    free_text_note: str = ""
+    is_correct: bool | None = None
+    expected: str = ""
+    evidence: str | None = None
+    reason: str = ""
+
+
+class ExaminerStateResponse(BaseModel):
+    submission_id: str
+    status: Literal["in_progress", "concluded"]
+    step_count: int
+    max_steps: int
+    min_questions: int
+    questions_answered: int
+    pending_question: ExaminerPendingQuestion | None = None
+    history: list[ExaminerHistoryItem] = []
+    bilan: str = ""
+
+
+class ExaminerAnswerSubmit(BaseModel):
+    answer: str = Field(min_length=1, max_length=1000)
+    free_text_note: str = Field(default="", max_length=1000)
+
+
+class OralSheetPoint(BaseModel):
+    file: str
+    function: str
+    lineno: int = 1
+    evidence: str
+    issue: str
+    suggested_question: str
+
+
+class FreeTextAnswerItem(BaseModel):
+    function: str
+    lineno: int = 1
+    question: str
+    answer: str
+    note: str = ""
+    evidence: str | None = None
+
+
+class OralSheetOut(BaseModel):
+    duration_minutes: int = 2
+    summary: str
+    points: list[OralSheetPoint] = []
+    free_text_answers: list[FreeTextAnswerItem] = []
+
+
+class ClassMissedCase(BaseModel):
+    function: str
+    case: str
+    missed_count: int
+
+
+class ClassAnalyticsResponse(BaseModel):
+    total_submissions: int
+    completed_evaluations: int
+    average_score: float | None = None
+    oral_review_recommended_count: int
+    most_missed_cases: list[ClassMissedCase] = []
+
+
 class ReportResponse(BaseModel):
     report_id: str
     submission_id: str
@@ -194,6 +279,7 @@ class ReportResponse(BaseModel):
     teacher_validation: str | None = None
     teacher_note: str | None = None
     agent_trace: list[AgentTraceItem] = []
+    oral_sheet: OralSheetOut | None = None
 
 
 class CodeFileItem(BaseModel):

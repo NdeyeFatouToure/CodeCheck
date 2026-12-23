@@ -97,6 +97,8 @@ class Submission(Base):
     files_snapshot_json: Mapped[str | None] = mapped_column(LONG_TEXT, nullable=True)
     # Journal structure des etapes du systeme multi-agent
     agent_trace_json: Mapped[str | None] = mapped_column(LONG_TEXT, nullable=True)
+    # Etat persiste de l'Agent Examinateur adaptatif (boucle executer/interroger/conclure)
+    examiner_state_json: Mapped[str | None] = mapped_column(LONG_TEXT, nullable=True)
 
     tests_passed: Mapped[int] = mapped_column(Integer, default=0)
     tests_total: Mapped[int] = mapped_column(Integer, default=0)

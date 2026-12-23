@@ -6,12 +6,14 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
+  ClipboardCheck,
   Code2,
   Cpu,
   FileCode2,
   FlaskConical,
   HelpCircle,
   Loader2,
+  MessageSquareText,
   X,
 } from "lucide-react";
 import {
@@ -381,6 +383,85 @@ function RapportPage() {
                 </div>
               ))}
             </section>
+
+            {/* Fiche d'oral de 2 minutes (Etape 7 : 3 points concrets + reponses libres pour l'enseignant) */}
+            {isTeacher && report.oral_sheet && (
+              <section className="rapport-conseils">
+                <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "6px" }}>
+                  <ClipboardCheck size={20} strokeWidth={1.8} style={{ color: "var(--bleu-clair)" }} />
+                  <h2 style={{ margin: 0 }}>
+                    Fiche d'oral ({report.oral_sheet.duration_minutes} minutes)
+                  </h2>
+                </div>
+                <p style={{ margin: "0 0 14px", fontSize: "14px", color: "var(--texte-secondaire)" }}>
+                  {report.oral_sheet.summary}
+                </p>
+
+                {report.oral_sheet.points.length > 0 && (
+                  <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                    {report.oral_sheet.points.map((pt, idx) => (
+                      <div
+                        key={`${pt.function}-${idx}`}
+                        style={{
+                          padding: "12px 14px",
+                          borderRadius: "10px",
+                          border: "1px solid var(--bordure)",
+                          background: "var(--fond-secondaire)",
+                        }}
+                      >
+                        <div style={{ fontWeight: 600, fontSize: "14px", marginBottom: "4px" }}>
+                          Point {idx + 1} — {pt.file} · <code>{pt.function}()</code> (ligne {pt.lineno})
+                        </div>
+                        <p style={{ margin: "2px 0", fontSize: "13px", color: "var(--texte-secondaire)" }}>
+                          Preuve d'exécution : <code>{pt.evidence}</code>
+                        </p>
+                        <p style={{ margin: "4px 0", fontSize: "13px", color: "var(--texte)" }}>
+                          <strong>Question à poser :</strong> {pt.suggested_question}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {report.oral_sheet.free_text_answers.length > 0 && (
+                  <div style={{ marginTop: "14px" }}>
+                    <h3
+                      style={{
+                        fontSize: "14px",
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "6px",
+                        marginBottom: "8px",
+                      }}
+                    >
+                      <MessageSquareText size={16} />
+                      Explications libres de l'étudiant (non auto-notées)
+                    </h3>
+                    <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                      {report.oral_sheet.free_text_answers.map((ft, idx) => (
+                        <div
+                          key={idx}
+                          style={{
+                            padding: "10px 12px",
+                            borderRadius: "8px",
+                            border: "1px solid var(--bordure)",
+                            background: "var(--fond)",
+                            fontSize: "13px",
+                          }}
+                        >
+                          <div>
+                            <strong>{ft.function}()</strong> — {ft.question}
+                          </div>
+                          <div style={{ marginTop: "4px", color: "var(--texte-secondaire)" }}>
+                            Réponse / note : <strong>{ft.note || ft.answer}</strong>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </section>
+            )}
 
             {/* Journal du systeme multi-agent (visible a l'enseignant) */}
             {isTeacher && agentTrace.length > 0 && (

@@ -17,10 +17,18 @@ import {
   Plus,
   Share2,
 } from "lucide-react";
-import { listAssignments, listSubmissions } from "../api/client";
+import {
+  getClassAnalytics,
+  listAssignments,
+  listSubmissions,
+} from "../api/client";
 import CodeInspectorModal from "../components/CodeInspectorModal";
 import { useAuth } from "../context/AuthContext";
-import type { AssignmentOut, SubmissionListItem } from "../types/api";
+import type {
+  AssignmentOut,
+  ClassAnalyticsResponse,
+  SubmissionListItem,
+} from "../types/api";
 import "./EnseignantPage.css";
 
 function formatDate(iso: string): string {
@@ -56,6 +64,8 @@ function EnseignantPage() {
   const [selectedTp, setSelectedTp] = useState("");
   const [copiedTpLink, setCopiedTpLink] = useState("");
   const [submissions, setSubmissions] = useState<SubmissionListItem[]>([]);
+  const [classAnalytics, setClassAnalytics] =
+    useState<ClassAnalyticsResponse | null>(null);
   const [loadingData, setLoadingData] = useState(false);
   const [dataError, setDataError] = useState("");
   const [inspectSubmissionId, setInspectSubmissionId] = useState<string | null>(
@@ -77,10 +87,12 @@ function EnseignantPage() {
     Promise.all([
       listAssignments({ mine_only: true }),
       listSubmissions(selectedTp ? { assignment_id: selectedTp } : undefined),
+      getClassAnalytics(selectedTp || undefined).catch(() => null),
     ])
-      .then(([tps, subs]) => {
+      .then(([tps, subs, analytics]) => {
         setAssignments(tps);
         setSubmissions(subs);
+        setClassAnalytics(analytics);
       })
       .catch((err) => {
         setDataError(
@@ -484,6 +496,60 @@ function EnseignantPage() {
                     </span>
                   </div>
                 )}
+
+              {classAnalytics && classAnalytics.most_missed_cases.length > 0 && (
+                <div
+                  style={{
+                    marginBottom: "16px",
+                    padding: "14px 16px",
+                    borderRadius: "10px",
+                    border: "1px solid var(--bordure)",
+                    background: "var(--fond-secondaire)",
+                  }}
+                >
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      flexWrap: "wrap",
+                      gap: "8px",
+                      marginBottom: "8px",
+                    }}
+                  >
+                    <strong style={{ fontSize: "14px" }}>
+                      Vue classe — Cas les plus souvent ratés
+                    </strong>
+                    <span style={{ fontSize: "12px", color: "var(--texte-secondaire)" }}>
+                      {classAnalytics.average_score !== null &&
+                      classAnalytics.average_score !== undefined
+                        ? `Moyenne : ${classAnalytics.average_score}/100 · `
+                        : ""}
+                      {classAnalytics.oral_review_recommended_count} oral(aux) conseillé(s)
+                    </span>
+                  </div>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+                    {classAnalytics.most_missed_cases.map((item, idx) => (
+                      <span
+                        key={idx}
+                        style={{
+                          fontSize: "12px",
+                          padding: "5px 10px",
+                          borderRadius: "8px",
+                          border: "1px solid var(--bordure)",
+                          background: "var(--fond)",
+                          color: "var(--texte)",
+                        }}
+                      >
+                        <code>{item.case}</code> —{" "}
+                        <strong style={{ color: "#f87171" }}>
+                          {item.missed_count} échec(s)
+                        </strong>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {dataError && (
                 <p style={{ color: "#f87171", fontSize: "14px" }}>{dataError}</p>

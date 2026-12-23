@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.agents.base import record_agent_trace
 from app.agents.challenge_agent import ChallengeEvaluatorAgent
 from app.agents.diagnostic_agent import DiagnosticScoringAgent
+from app.agents.examiner_agent import ExaminerAgent, load_examiner_state
 from app.api.schemas import (
     AgentTraceItem,
     AnswersSubmit,
@@ -21,7 +22,13 @@ from app.api.schemas import (
     ChallengeResponse,
     ChallengeResult,
     ChallengeSubmit,
+    ClassAnalyticsResponse,
     CodeFileItem,
+    ExaminerAnswerSubmit,
+    ExaminerHistoryItem,
+    ExaminerPendingQuestion,
+    ExaminerStateResponse,
+    OralSheetOut,
     QuestionDetailReport,
     QuestionPublic,
     QuestionTarget,
@@ -45,6 +52,7 @@ from app.db.database import get_db
 from app.db.models import Answer, Assignment, ClassRoom, Question, Report, Submission, User
 from app.orchestrator import get_language_adapter, get_llm_client, process_submission_pipeline
 from app.reports.builder import is_evaluation_complete
+from app.reports.oral_sheet import build_class_analytics, build_oral_sheet
 from app.sandbox.image_builder import (
     DependencyValidationError,
     build_assignment_image,
@@ -652,7 +660,135 @@ def get_report(
         teacher_validation=report.teacher_validation,
         teacher_note=report.teacher_note,
         agent_trace=_parse_agent_trace(sub.agent_trace_json) if is_owning_teacher else [],
+        oral_sheet=OralSheetOut(**build_oral_sheet(sub)) if is_owning_teacher else None,
     )
+
+
+def _serialize_examiner_state(sub_id: str, state: dict) -> ExaminerStateResponse:
+    """Serialise l'etat de l'Examinateur sans jamais exposer la reponse attendue d'une question en attente."""
+    pending_raw = state.get("pending_question")
+    pending = ExaminerPendingQuestion(**pending_raw) if isinstance(pending_raw, dict) else None
+    history = [
+        ExaminerHistoryItem(
+            id=str(h.get("id", "")),
+            function=str(h.get("function", "")),
+            file=str(h.get("file", "")),
+            lineno=int(h.get("lineno") or 1),
+            question=str(h.get("question", "")),
+            given=str(h.get("given", "")),
+            free_text=bool(h.get("free_text", False)),
+            free_text_note=str(h.get("free_text_note", "")),
+            is_correct=h.get("is_correct"),
+            expected=str(h.get("expected", "")),
+            evidence=h.get("evidence"),
+            reason=str(h.get("reason", "")),
+        )
+        for h in state.get("history", [])
+        if isinstance(h, dict)
+    ]
+    return ExaminerStateResponse(
+        submission_id=sub_id,
+        status="concluded" if state.get("status") == "concluded" else "in_progress",
+        step_count=int(state.get("step_count") or 0),
+        max_steps=int(state.get("max_steps") or 8),
+        min_questions=int(state.get("min_questions") or 3),
+        questions_answered=len(history),
+        pending_question=pending,
+        history=history,
+        bilan=str(state.get("bilan") or ""),
+    )
+
+
+# Etape 5 : demarre (ou reprend) l'entretien adaptatif de l'Agent Examinateur
+@router.post("/submissions/{submission_id}/examiner/start", response_model=ExaminerStateResponse)
+def start_examiner(submission_id: str, db: Session = Depends(get_db)):
+    sub = db.get(Submission, submission_id)
+    if not sub:
+        raise HTTPException(status_code=404, detail="Soumission introuvable.")
+    if sub.status != "ready":
+        raise HTTPException(status_code=409, detail=f"Entretien indisponible (statut : {sub.status}).")
+    assignment = db.get(Assignment, sub.assignment_id)
+    if not assignment:
+        raise HTTPException(status_code=404, detail="TP introuvable.")
+
+    target_image = (
+        assignment.docker_image
+        if (assignment.image_status == "ready" and assignment.docker_image)
+        else None
+    )
+    examiner = ExaminerAgent(
+        adapter=get_language_adapter(docker_image=target_image),
+        llm=get_llm_client(),
+    )
+    state = examiner.advance_until_question_or_done(db, sub, assignment)
+    return _serialize_examiner_state(sub.id, state)
+
+
+@router.get("/submissions/{submission_id}/examiner", response_model=ExaminerStateResponse)
+def get_examiner_state(submission_id: str, db: Session = Depends(get_db)):
+    sub = db.get(Submission, submission_id)
+    if not sub:
+        raise HTTPException(status_code=404, detail="Soumission introuvable.")
+    state = load_examiner_state(sub)
+    return _serialize_examiner_state(sub.id, state)
+
+
+@router.post("/submissions/{submission_id}/examiner/answer", response_model=ExaminerStateResponse)
+def submit_examiner_answer(
+    submission_id: str,
+    payload: ExaminerAnswerSubmit,
+    db: Session = Depends(get_db),
+):
+    sub = db.get(Submission, submission_id)
+    if not sub:
+        raise HTTPException(status_code=404, detail="Soumission introuvable.")
+    if sub.status != "ready":
+        raise HTTPException(status_code=409, detail=f"Soumission non prête (statut : {sub.status}).")
+    assignment = db.get(Assignment, sub.assignment_id)
+    if not assignment:
+        raise HTTPException(status_code=404, detail="TP introuvable.")
+
+    current = load_examiner_state(sub)
+    if current.get("status") == "concluded":
+        raise HTTPException(status_code=409, detail="Cet entretien adaptatif est déjà terminé.")
+    if current.get("pending_question") is None:
+        raise HTTPException(status_code=409, detail="Aucune question en attente : démarrez d'abord l'entretien.")
+
+    target_image = (
+        assignment.docker_image
+        if (assignment.image_status == "ready" and assignment.docker_image)
+        else None
+    )
+    examiner = ExaminerAgent(
+        adapter=get_language_adapter(docker_image=target_image),
+        llm=get_llm_client(),
+    )
+    state = examiner.submit_answer(
+        db=db,
+        submission=sub,
+        assignment=assignment,
+        given_answer=payload.answer,
+        free_text_note=payload.free_text_note,
+    )
+    return _serialize_examiner_state(sub.id, state)
+
+
+# Etape 7 : vue classe (cas les plus souvent rates) reservee a l'enseignant connecte
+@router.get("/analytics/class", response_model=ClassAnalyticsResponse)
+def get_class_analytics(
+    assignment_id: str | None = Query(default=None),
+    teacher: User = Depends(require_teacher),
+    db: Session = Depends(get_db),
+):
+    stmt = (
+        select(Submission)
+        .join(Assignment, Submission.assignment_id == Assignment.id)
+        .where(Assignment.teacher_id == teacher.id)
+    )
+    if assignment_id:
+        stmt = stmt.where(Submission.assignment_id == assignment_id)
+    subs = list(db.scalars(stmt).all())
+    return ClassAnalyticsResponse(**build_class_analytics(subs))
 
 
 # Validation finale strictement reservee a l'enseignant proprietaire (JWT uniquement, PIN supprime)
